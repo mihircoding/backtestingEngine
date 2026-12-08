@@ -1815,7 +1815,7 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
               bars_per_year: int = TRADING_DAYS, hurdle: float = 0.0,
               form: str = "hard", cumulative: bool = False,
               catch: float = 1.0, clawback: bool | str = False,
-              escrow: str = "cash") -> dict:
+              escrow: str = "cash", escrow_rate: float = 0.0) -> dict:
     """Run the fund on its own NAV: gains stay in, fees come out, and the
     position each year is whatever the NAV can hold.
 
@@ -1876,11 +1876,17 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
     the rest of the value comes back, so `incentive` is what the manager
     keeps including the escrow's earnings, `incentive_paid` the nominal
     charges, and `escrow_value` what the escrow was worth at the test.
+    "treasury" is the third place the document puts it: the escrow earns
+    `escrow_rate` a year, prorated by bars like the hurdle, in every year
+    after the one it was charged in, whatever the fund did. The test is
+    the same test on the same value; the only difference from "fund" is
+    that the growth is a number the document fixes rather than one the
+    book earns. At a rate of zero it is "cash".
     """
     if clawback not in (False, True, "terminal", "interim"):
         raise ValueError(f"no clawback {clawback!r}; one of False, True, 'terminal', 'interim'")
-    if escrow not in ("cash", "fund"):
-        raise ValueError(f"no escrow {escrow!r}; one of cash, fund")
+    if escrow not in ("cash", "fund", "treasury"):
+        raise ValueError(f"no escrow {escrow!r}; one of cash, fund, treasury")
     interim = clawback == "interim"
     nav = mark = start
     hurdle_line = start          # the cumulative hurdle's level, compounding until charged
@@ -1928,6 +1934,8 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
         # year's charge joins it
         if escrow == "fund" and sized_on > 0.0:
             escrowed *= nav / sized_on
+        elif escrow == "treasury":
+            escrowed *= 1.0 + escrow_rate * bars / bars_per_year
         escrowed += incentive
         life *= 1.0 + hurdle * bars / bars_per_year
         back = 0.0
@@ -3252,6 +3260,370 @@ def print_waterfall(cells: list[dict], verdicts: dict) -> None:
           f"{ {k: (None if x is None else round(x, 3)) for k, x in v['yearly_over_compounding_2_and_20'].items()} }.")
 
 
+# ---------- 20. which schedule to sign once the document has both halves, and the escrow in treasuries ----------
+
+SIGNING_ARMS = {
+    # name: (management fee, incentive fee, clawback, hurdled) - the yearly
+    # hard hurdle where hurdled; "plain" is section 16's base, no hurdle
+    # and no clawback
+    "0-and-30, plain": (0.0, 0.30, False, False),
+    "0-and-30, none": (0.0, 0.30, False, True),
+    "0-and-30, terminal": (0.0, 0.30, "terminal", True),
+    "0-and-30, interim": (0.0, 0.30, "interim", True),
+    "2-and-20, none": (0.02, 0.20, False, True),
+    "2-and-20, terminal": (0.02, 0.20, "terminal", True),
+    "2-and-20, interim": (0.02, 0.20, "interim", True),
+}
+ESCROW_ARMS = {
+    # name: (escrow, rate) - zero-and-thirty, yearly hard hurdle, terminal clawback
+    "cash": ("cash", 0.0),
+    "fund": ("fund", 0.0),
+    "treasury 2%": ("treasury", 0.02),
+    "treasury 4%": ("treasury", 0.04),
+}
+
+
+def effective_hurdle(life: float, years: int) -> float:
+    """The yearly hurdle a lifetime test amounts to: the hurdle compounded
+    through every year of the life, spread flat over them. A hard hurdle
+    of h on a yearly mark exempts perf x h of the mark in a charged year;
+    the lifetime test exempts perf x ((1 + h)^T - 1) of the capital once,
+    whatever years were charged, which is ((1 + h)^T - 1) / T a year. At
+    5% over ten years that is 6.29%, not 5%."""
+    return (life - 1.0) / years
+
+
+def signing_sweep(rows: list[dict], knees: list[dict], hurdles=(0.02, 0.05, 0.08),
+                  arms=SIGNING_ARMS) -> list[dict]:
+    """Section 15's question - which schedule should the investor have
+    signed - asked of the document section 19 finished: a yearly hard
+    hurdle with a clawback, terminal or interim, at two-and-twenty and at
+    zero-and-thirty. Section 16 ran the hurdle without the clawback and
+    scored the algebra on the bill and on the net; this runs the same
+    cells with it.
+
+    Predictions, written first.
+
+    THE CLAWBACK IS A BIGGER HURDLE. In every cell the terminal test bites
+    and leaves the manager something, the carry kept is perf of the final
+    NAV plus the carry over the capital at the hurdle compounded through
+    the decade, so the rebate against the plain fifth of the lifetime
+    profit is perf x capital x ((1 + h)^T - 1), to the dollar, whatever
+    years were charged. That is a yearly hurdle of ((1 + h)^T - 1) / T on
+    the capital: 2.19%, 6.29% and 11.59% at 2%, 5% and 8%.
+
+    SO g* FALLS FURTHER. Against plain zero-and-thirty, section 16's
+    16% - 2h becomes 16% - 2 x that: 11.6%, 3.4% and any profit at an 8%
+    hurdle. On the bill alone the clawed two-and-twenty is cheaper than
+    plain zero-and-thirty in more cells than the unclawed one was in
+    section 16 (6, 15 and 17 of 42): 8, 20 and 18. On the decade's net it
+    is still 0 of 42 at every hurdle, because the clawback gives back
+    carry and the 2% is what sets the book.
+
+    BOTH HALVES ON BOTH SCHEDULES. With the same hurdle and clawback in
+    both documents the rebate is perf x h_eff on each side and the bigger
+    perf gets the bigger rebate, so g* against clawed zero-and-thirty is
+    16% + h_eff: 18%, 22% and 28%. No cell grosses that, so the investor
+    prefers zero-and-thirty in 42 of 42 at every hurdle on the net, and
+    on the bill in 42 of 42 at 2% and 5%; at 8% the clawback leaves
+    zero-and-thirty almost no carry (section 18: under $0.8bn across the
+    surface) and the bills are the 2% against nearly nothing, 42 of 42.
+
+    THE INTERIM TEST AT TWO-AND-TWENTY. Section 19 found the interim test
+    on zero-and-thirty kept a third less than the terminal at 2% and about
+    the same at 5% and 8%. The 2% comes out of both, so the same at
+    two-and-twenty: the interim arm keeps less carry across the surface at
+    a 2% hurdle, and within 10% of the terminal arm at 5% and 8%.
+    """
+    knee_at = {k["participation"]: k for k in knees}
+    out = []
+    for rate in sorted({r["participation"] for r in rows}):
+        col = sorted((r for r in rows if r["participation"] == rate), key=lambda r: r["aum"])
+        knee = knee_at.get(rate, {}).get("knee_aum")
+        for h in hurdles:
+            for arm, (mgmt, perf, claw, hurdled) in arms.items():
+                for r in col:
+                    out.append(_signing_cell(col, r, knee, rate, h if hurdled else 0.0, arm,
+                                             mgmt, perf, claw, grid_hurdle=h))
+    return out
+
+
+def _signing_cell(col, r, knee, rate, h, arm, mgmt, perf, claw, escrow="cash", escrow_rate=0.0,
+                  grid_hurdle=None) -> dict:
+    """One cell of the two sweeps. `h` is the hurdle the walk runs at,
+    `grid_hurdle` the row of the grid it is filed under (the plain arm runs
+    at no hurdle on every row)."""
+    w = fund_walk(col, r["aum"], knee, mgmt, perf, hurdle=h, form="hard", clawback=claw,
+                  escrow=escrow, escrow_rate=escrow_rate)
+    years = len(w["schedule"])
+    life = w["schedule"][-1]["lifetime_line"] / r["aum"]
+    gross = w["gross_pl"]
+    # the rebate: what the plain fifth of the lifetime profit would have
+    # charged, less what the manager kept. Under the lifetime test, in a
+    # cell that ends over its line with something kept, this should be perf
+    # of the compounded hurdle on the capital whatever years were charged.
+    # The cap is what the lifetime test allows on the NAV the fund ended
+    # with; the terminal test leaves the manager exactly the cap when it
+    # bites, and the interim test can leave less
+    rebate = perf * (w["final_nav"] + w["incentive"] - r["aum"]) - w["incentive"]
+    cap = perf * max(w["final_nav"] + w["incentive"] - r["aum"] * life, 0.0)
+    return {"arm": arm, "hurdle": h if grid_hurdle is None else grid_hurdle, "hurdle_run": h,
+            "aum": r["aum"], "participation": rate,
+            "mgmt": mgmt, "perf": perf, "clawback_clause": claw,
+            "escrow": escrow, "escrow_rate": escrow_rate,
+            **{key: w[key] for key in ("incentive", "incentive_paid", "clawback", "escrow_value",
+                                       "management", "manager_take", "gross_pl", "investor_net",
+                                       "final_nav", "years_up", "years_charged")},
+            "charged_years": [y["year"] for y in w["schedule"] if y["incentive"] > 0],
+            "charges_by_year": [y["incentive"] for y in w["schedule"]],
+            "bars_by_year": [y_bars for _, _, y_bars in col[0]["year_ends"]],
+            "years": years, "lifetime_line": w["schedule"][-1]["lifetime_line"],
+            "effective_hurdle": effective_hurdle(life, years),
+            "rebate": rebate, "lifetime_cap": cap,
+            "kept_under_the_cap": cap - w["incentive"],
+            "rebate_is_the_compounded_hurdle": (w["clawback"] > 0 and w["incentive"] > 0
+                                                and abs(rebate - perf * r["aum"] * (life - 1.0))
+                                                < 1e-6 * max(w["incentive_paid"], 1.0)),
+            "returned_everything": w["incentive_paid"] > 0 and w["incentive"] == 0.0,
+            "under_the_knee": knee is not None and r["aum"] < knee,
+            "gross_on_nav_per_year": gross / r["aum"] / years}
+
+
+def escrow_sweep(rows: list[dict], knees: list[dict], hurdles=(0.02, 0.05, 0.08),
+                 arms=ESCROW_ARMS) -> list[dict]:
+    """Section 19's escrow question with the third answer in it: the paid
+    carry in cash, in the fund, or in treasuries at 2% and 4%, on the
+    yearly hard hurdle at zero-and-thirty under the terminal test.
+
+    Predictions, written first.
+
+    THE MANAGER KEEPS PERF OF THE GROWTH, AGAIN. In every cell where the
+    cash escrow and a treasury escrow both keep something, the treasury
+    arm keeps 30% of the escrow's growth more, to the dollar, as the fund
+    arm did in section 19. The growth is Sum charge x ((1 + r)^wait - 1)
+    over the charges, an identity, and the treasury escrow never shrinks.
+
+    TREASURIES AT 2% LOSE TO THE BOOK, AT 4% ABOUT HALF. The fund arm's
+    escrow grew a median 16.6% over a wait that is mostly the three years
+    after 2021, which is 5% a year. So the 2% escrow is worth less than
+    the fund's in at least 80 of the 112 charged cells, and the 4% one in
+    at least 56 - more than half - with the cells treasuries win in being
+    the big ones, where the flat gross is a small return on the NAV: at 4%
+    every charged cell at $100bn has a treasury escrow worth more than
+    the fund's.
+
+    THE TWO $2bn CELLS. The fund escrow lifted $2bn at 5% and 10%
+    participation over an 8% line their decade was 3% of capital under,
+    so the 22 cells that return everything at 8% became 20. A 2% escrow
+    does not grow the $398m of charges by the $60m that takes, so at 2%
+    the 22 stay 22; at 4% over three years it is 12.5%, close, and with
+    the earlier charges waiting longer it is enough: 20.
+    """
+    knee_at = {k["participation"]: k for k in knees}
+    out = []
+    for rate in sorted({r["participation"] for r in rows}):
+        col = sorted((r for r in rows if r["participation"] == rate), key=lambda r: r["aum"])
+        knee = knee_at.get(rate, {}).get("knee_aum")
+        for h in hurdles:
+            for arm, (escrow, er) in arms.items():
+                for r in col:
+                    out.append(_signing_cell(col, r, knee, rate, h, arm, 0.0, 0.30, "terminal",
+                                             escrow, er))
+    return out
+
+
+def signing_comparison(cells: list[dict], against: str = "0-and-30, none") -> list[dict]:
+    """Each two-and-twenty arm against a zero-and-thirty arm, cell by cell,
+    scored the way sections 15 and 16 scored it: the algebra's call on the
+    decade's mean gross on the starting NAV, the realized call on the net
+    and on the bill. The hurdle the algebra uses is the effective one -
+    the yearly hurdle on an unclawed arm, the compounded-and-spread one on
+    a clawed arm - on each side."""
+    by = {}
+    for c in cells:
+        by.setdefault(c["arm"], {})[(c["hurdle"], c["aum"], c["participation"])] = c
+    ref = by.get(against, {})
+    out = []
+    for c in cells:
+        if not c["arm"].startswith("2-and-20"):
+            continue
+        k = (c["hurdle"], c["aum"], c["participation"])
+        r = ref[k]
+        h_this = c["effective_hurdle"] if c["clawback_clause"] else c["hurdle_run"]
+        h_ref = r["effective_hurdle"] if r["clawback_clause"] else r["hurdle_run"]
+        g_star = indifference_return((r["mgmt"], r["perf"], h_ref), (c["mgmt"], c["perf"], h_this))
+        gap = c["investor_net"] - r["investor_net"]
+        bill = c["manager_take"] - r["manager_take"]
+        predicted = r["gross_on_nav_per_year"] > g_star
+        out.append({"arm": c["arm"], "against": against, "hurdle": c["hurdle"], "aum": c["aum"],
+                    "participation": c["participation"], "indifference_return": g_star,
+                    "hurdle_in_the_algebra": h_this, "gross_on_nav_per_year": r["gross_on_nav_per_year"],
+                    "investor_net_over_base": gap, "take_over_base": bill,
+                    "gross_over_base": c["gross_pl"] - r["gross_pl"],
+                    "investor_prefers_2_and_20": gap > 0, "bill_is_cheaper": bill < 0,
+                    "algebra_prefers_2_and_20": predicted,
+                    "agrees": (gap > 0) == predicted, "agrees_on_the_bill": (bill < 0) == predicted})
+    return out
+
+
+def signing_verdicts(cells: list[dict], plain: list[dict], matched: list[dict],
+                     escrows: list[dict]) -> dict:
+    """The predictions in signing_sweep's and escrow_sweep's docstrings, scored."""
+    pct = lambda h: f"{h:.0%}"
+    hurdles = sorted({c["hurdle"] for c in cells})
+    top = max(hurdles)
+    by = {}
+    for c in cells:
+        by.setdefault(c["arm"], {})[(c["hurdle"], c["aum"], c["participation"])] = c
+    arm = lambda a: by.get(a, {})
+    total = lambda cells_of, field, h: sum(c[field] for k, c in cells_of.items() if k[0] == h)
+    count = lambda rows, field, a, h: sum(c[field] for c in rows if c["arm"] == a and c["hurdle"] == h)
+
+    # the rebate identity, on the terminal arms; the interim arms' kept
+    # carry can sit under the cap
+    clawed = [c for c in cells if c["clawback_clause"] == "terminal" and c["clawback"] > 0 and c["incentive"] > 0]
+    interim = [c for c in cells if c["clawback_clause"] == "interim" and c["clawback"] > 0 and c["incentive"] > 0]
+    tol_c = lambda c: 1e-6 * max(c["incentive_paid"], 1.0)
+    under_cap = [c for c in interim if c["kept_under_the_cap"] > tol_c(c)]
+    score = lambda rows, a: {pct(h): {"g_star": next((c["indifference_return"] for c in rows
+                                                       if c["arm"] == a and c["hurdle"] == h), None),
+                                       "algebra_yes": count(rows, "algebra_prefers_2_and_20", a, h),
+                                       "net_yes": count(rows, "investor_prefers_2_and_20", a, h),
+                                       "agrees_net": count(rows, "agrees", a, h),
+                                       "bill_cheaper": count(rows, "bill_is_cheaper", a, h),
+                                       "agrees_bill": count(rows, "agrees_on_the_bill", a, h),
+                                       "of": sum(1 for c in rows if c["arm"] == a and c["hurdle"] == h)}
+                             for h in hurdles}
+    two_arms = [a for a in SIGNING_ARMS if a.startswith("2-and-20")]
+    t_kept = {pct(h): total(arm("2-and-20, terminal"), "incentive", h) / 1e9 for h in hurdles}
+    i_kept = {pct(h): total(arm("2-and-20, interim"), "incentive", h) / 1e9 for h in hurdles}
+
+    # the escrow
+    eby = {}
+    for c in escrows:
+        eby.setdefault(c["arm"], {})[(c["hurdle"], c["aum"], c["participation"])] = c
+    cash, fund = eby.get("cash", {}), eby.get("fund", {})
+    tol = lambda c: 1e-6 * max(c["incentive_paid"], 1.0)
+    charged = [k for k, c in cash.items() if c["incentive_paid"] > 0]
+    growth_kept, growth_of, smaller_than_fund, bigger_at_top, top_charged, shrank = {}, {}, {}, {}, {}, {}
+    kept_bn, returned_bn, everything = {}, {}, {}
+    top_aum = max(k[1] for k in cash) if cash else None
+    for a, these in eby.items():
+        kept_bn[a] = {pct(h): total(these, "incentive", h) / 1e9 for h in hurdles}
+        returned_bn[a] = {pct(h): total(these, "clawback", h) / 1e9 for h in hurdles}
+        everything[a] = sorted(k for k, c in these.items() if k[0] == top and c["returned_everything"])
+        both = [k for k in charged if these[k]["incentive"] > 0 and cash[k]["incentive"] > 0
+                and these[k]["clawback"] > 0 and cash[k]["clawback"] > 0]
+        growth_of[a] = len(both)
+        growth_kept[a] = sum(abs(these[k]["incentive"] - cash[k]["incentive"]
+                                 - 0.30 * (these[k]["escrow_value"] - these[k]["incentive_paid"])) < tol(these[k])
+                             for k in both)
+        smaller_than_fund[a] = sum(these[k]["escrow_value"] < fund[k]["escrow_value"] - tol(these[k])
+                                   for k in charged) if fund else None
+        at_top = [k for k in charged if k[1] == top_aum]
+        top_charged[a] = len(at_top)
+        bigger_at_top[a] = sum(these[k]["escrow_value"] > fund[k]["escrow_value"] + tol(these[k])
+                               for k in at_top) if fund else None
+        shrank[a] = sum(these[k]["escrow_value"] < these[k]["incentive_paid"] - tol(these[k]) for k in charged)
+    return {
+        "rebate_is_the_compounded_hurdle": sum(c["rebate_is_the_compounded_hurdle"] for c in clawed),
+        "rebate_is_the_compounded_hurdle_of": len(clawed),
+        "interim_kept_under_the_cap": len(under_cap),
+        "interim_kept_under_the_cap_of": len(interim),
+        "interim_kept_under_the_cap_bn": sum(c["kept_under_the_cap"] for c in under_cap) / 1e9,
+        "interim_kept_under_the_cap_by_arm": {a: sum(1 for c in under_cap if c["arm"] == a)
+                                              for a in sorted({c["arm"] for c in interim})},
+        "effective_hurdle": {pct(h): next(c["effective_hurdle"] for c in cells
+                                          if c["hurdle"] == h and c["hurdle_run"] == h)
+                             for h in hurdles},
+        "against_plain_0_and_30": {a: score(plain, a) for a in two_arms},
+        "against_the_same_document": {a: score(matched, a) for a in two_arms},
+        "two_and_20_terminal_kept_bn": t_kept,
+        "two_and_20_interim_kept_bn": i_kept,
+        "two_and_20_interim_over_terminal": {pct(h): (i_kept[pct(h)] / t_kept[pct(h)] - 1.0)
+                                             if t_kept[pct(h)] else None for h in hurdles},
+        "escrow_kept_bn": kept_bn,
+        "escrow_returned_bn": returned_bn,
+        "escrow_charged_cells": len(charged),
+        "manager_keeps_perf_of_the_escrows_growth": growth_kept,
+        "manager_keeps_perf_of_the_escrows_growth_of": growth_of,
+        "escrow_smaller_than_the_funds": smaller_than_fund,
+        "escrow_bigger_than_the_funds_at_the_top_aum": bigger_at_top,
+        "charged_cells_at_the_top_aum": top_charged,
+        "escrow_shrank_in": shrank,
+        "returns_everything_at_top": {a: len(v) for a, v in everything.items()},
+        "returns_everything_at_top_cells": everything,
+    }
+
+
+def print_signing(cells: list[dict], plain: list[dict], matched: list[dict],
+                  escrows: list[dict], verdicts: dict) -> None:
+    aums = sorted({c["aum"] for c in cells})
+    rates = sorted({c["participation"] for c in cells})
+    hurdles = sorted({c["hurdle"] for c in cells})
+    mid = rates[len(rates) // 2]
+    cell = {(c["arm"], c["hurdle"], c["aum"], c["participation"]): c for c in cells}
+    ecell = {(c["arm"], c["hurdle"], c["aum"], c["participation"]): c for c in escrows}
+    v = verdicts
+    print(f"\n20. WHICH SCHEDULE TO SIGN WITH BOTH HALVES IN THE DOCUMENT, AND THE ESCROW IN TREASURIES   "
+          f"at {mid:.0%} participation")
+    print(f"\n   The hurdle the lifetime test amounts to, a year: "
+          + ", ".join(f"{h} -> {e:.2%}" for h, e in v["effective_hurdle"].items())
+          + f". The rebate is perf of it on the capital in {v['rebate_is_the_compounded_hurdle']} of "
+          f"{v['rebate_is_the_compounded_hurdle_of']} terminal cells that kept something; the interim "
+          f"test leaves the manager under the cap in {v['interim_kept_under_the_cap']} of "
+          f"{v['interim_kept_under_the_cap_of']}, ${v['interim_kept_under_the_cap_bn']:.1f}bn in all.")
+    for h in hurdles:
+        print(f"\n   {h:.0%} hurdle - the investor's decade net of fees, $m, and the manager's take, "
+              f"under each arm:")
+        print(f"\n{'AUM':>9} " + " ".join(f"{a:>20}" for a in SIGNING_ARMS))
+        for aum in aums:
+            row = []
+            for a in SIGNING_ARMS:
+                c = cell.get((a, h, aum, mid))
+                row.append(f"{'-':>20}" if c is None else
+                           f"{c['investor_net'] / 1e6:>10,.0f} {c['manager_take'] / 1e6:>8,.0f}")
+            print(f"{aum / 1e9:>7.1f}bn " + " ".join(row))
+    print("\n   Two-and-twenty against plain zero-and-thirty, and against zero-and-thirty with the same "
+          "document: g*, the algebra's call, and how many cells the investor prefers two-and-twenty "
+          "in on the net and on the bill:")
+    print(f"\n{'arm':>20} {'against':>8} {'hurdle':>7} {'g*':>6} {'algebra':>8} {'net':>5} {'agrees':>7} "
+          f"{'bill':>5} {'agrees':>7} {'of':>3}")
+    for label, table in (("plain", v["against_plain_0_and_30"]), ("same", v["against_the_same_document"])):
+        for a, rows in table.items():
+            for hh, s in rows.items():
+                g = s["g_star"]
+                g_text = "never" if g is None else ("any" if g <= 0 else f"{g:.1%}")
+                print(f"{a:>20} {label:>8} {hh:>7} {g_text:>6} {s['algebra_yes']:>8} {s['net_yes']:>5} "
+                      f"{s['agrees_net']:>7} {s['bill_cheaper']:>5} {s['agrees_bill']:>7} {s['of']:>3}")
+    print(f"\n   Two-and-twenty's carry kept across the surface, $bn: terminal "
+          f"{ {k: round(x, 2) for k, x in v['two_and_20_terminal_kept_bn'].items()} }, interim "
+          f"{ {k: round(x, 2) for k, x in v['two_and_20_interim_kept_bn'].items()} }.")
+    print(f"\n   The escrow, zero-and-thirty, yearly hard hurdle, terminal test - what the manager keeps, "
+          f"$m, and the escrow's value over the charges, per arm:")
+    for h in hurdles:
+        print(f"\n   {h:.0%} hurdle")
+        print(f"{'AUM':>9} " + " ".join(f"{a:>18}" for a in ESCROW_ARMS))
+        for aum in aums:
+            row = []
+            for a in ESCROW_ARMS:
+                c = ecell.get((a, h, aum, mid))
+                if c is None or c["incentive_paid"] == 0.0:
+                    row.append(f"{'-':>18}")
+                else:
+                    row.append(f"{c['incentive'] / 1e6:>9,.0f} {c['escrow_value'] / c['incentive_paid'] - 1:>+7.1%}")
+            print(f"{aum / 1e9:>7.1f}bn " + " ".join(row))
+    print(f"\n   Kept, $bn: { {a: {k: round(x, 1) for k, x in d.items()} for a, d in v['escrow_kept_bn'].items()} }")
+    print(f"   The manager keeps perf of the escrow's growth in "
+          + ", ".join(f"{a} {v['manager_keeps_perf_of_the_escrows_growth'][a]} of "
+                      f"{v['manager_keeps_perf_of_the_escrows_growth_of'][a]}" for a in ESCROW_ARMS)
+          + f"; the escrow is worth less than the fund's in {v['escrow_smaller_than_the_funds']} of "
+          f"{v['escrow_charged_cells']} charged cells, and more at the top AUM in "
+          f"{v['escrow_bigger_than_the_funds_at_the_top_aum']} of {v['charged_cells_at_the_top_aum']}; "
+          f"shrank in {v['escrow_shrank_in']}; everything returned at the top hurdle in "
+          f"{v['returns_everything_at_top']}.")
+
+
 # ---------- reporting ----------
 
 def print_cost_curves(rows: list[dict], cross: float | None, price: float,
@@ -3678,8 +4050,28 @@ def _sections(prices, opens, volumes, quick: bool) -> dict:
         return {"waterfall_arms": {k: list(v) for k, v in WATERFALL_ARMS.items()},
                 "waterfall_sweep": cells, "waterfall_verdicts": verdicts}
 
+    def s20(have):
+        surface = need(have, "capacity_surface", 11)
+        if not all("year_ends" in r for r in surface):
+            raise SystemExit("section 11 in the results file predates the yearly curve: "
+                             "run `python fill_realism.py --section 11 --section 20`")
+        knees = need(have, "surface_knees", 11)
+        cells = signing_sweep(surface, knees)
+        plain = signing_comparison(cells, "0-and-30, plain")
+        # each clawed two-and-twenty arm against zero-and-thirty with the
+        # same clawback in its document
+        matched = [c for a in ("none", "terminal", "interim")
+                   for c in signing_comparison(cells, f"0-and-30, {a}") if c["arm"].endswith(a)]
+        escrows = escrow_sweep(surface, knees)
+        verdicts = signing_verdicts(cells, plain, matched, escrows)
+        print_signing(cells, plain, matched, escrows, verdicts)
+        return {"signing_arms": {k: list(v) for k, v in SIGNING_ARMS.items()},
+                "signing_sweep": cells, "signing_comparison": plain + matched,
+                "escrow_arms": {k: list(v) for k, v in ESCROW_ARMS.items()},
+                "escrow_sweep": escrows, "signing_verdicts": verdicts}
+
     return {1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11,
-            12: s12, 13: s13, 14: s14, 15: s15, 16: s16, 17: s17, 18: s18, 19: s19}
+            12: s12, 13: s13, 14: s14, 15: s15, 16: s16, 17: s17, 18: s18, 19: s19, 20: s20}
 
 
 def main() -> None:

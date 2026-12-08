@@ -2354,11 +2354,201 @@ only clause that matters is the one that has no clause.
 What this does not do: the interim test is run with the escrow in cash;
 the arm with both (`"interim, fund"`) is in the sweep and not in the
 tables, and differs from the cash arm by the escrow's growth in the years
-it waited, which is under a year in most cells. The escrow that earns
+it waited, which is under a year in most cells. ~~The escrow that earns
 could earn treasuries instead, which is a rate this surface does not
 carry. And the two-and-twenty surface is one schedule; section 15's
 indifference return, run under the clawback, would say which schedule
-the investor should have signed once the document has both halves.
+the investor should have signed once the document has both halves.~~
+Section 20 runs both.
+
+### 20. Ask section 15's question of the finished document, and put the escrow in treasuries — and find a clawback is a bigger hurdle than the one in the clause, big enough to turn section 16 round against the wrong base and not against the right one
+
+Reproduce with: `python fill_realism.py --section 20` (arithmetic on section
+11; nothing is re-run)
+
+Section 15 asked which schedule the investor should have signed and said
+zero-and-thirty, at every size. Section 16 put a hurdle on two-and-twenty
+and found it moved the bill and not the answer. Section 19 finished the
+document — a hurdle with a clawback, tested at wind-up or every year — and
+closed by saying the indifference return had not been run under it. So the
+same 42 cells at 2%, 5% and 8%, yearly hard hurdle, on seven arms:
+zero-and-thirty with no hurdle (section 16's base), and each of
+zero-and-thirty and two-and-twenty with the hurdle alone, with the terminal
+clawback and with the interim one. Each two-and-twenty arm is scored the
+way sections 15 and 16 scored it — the algebra's call on the decade's mean
+gross on the starting NAV, the walk's on the net and on the bill — against
+plain zero-and-thirty and against zero-and-thirty with the same document.
+And section 19's other loose end: `fund_walk(escrow="treasury",
+escrow_rate=r)` lets the paid carry earn a flat rate, prorated by bars like
+the hurdle, from the year after it was charged; it runs at 2% and 4% beside
+cash and the fund, on the yearly hurdle at zero-and-thirty under the
+terminal test. 1,386 walks, under three seconds.
+
+The predictions, written first. The clawback is a bigger hurdle: in every
+cell the terminal test bites and leaves the manager something, what he
+keeps is perf of the final NAV plus the carry over the capital at the
+hurdle compounded through the decade, so the rebate against the plain fifth
+of the lifetime profit is perf × capital × ((1 + h)¹⁰ − 1) to the dollar,
+whatever years were charged — a yearly hurdle of ((1 + h)¹⁰ − 1) / 10 on
+the capital, 2.19%, 6.29% and 11.59%. So g\* against plain zero-and-thirty
+falls further than section 16's 16% − 2h: to 11.6%, 3.4% and any profit,
+and on the bill alone the clawed two-and-twenty is cheaper than plain
+zero-and-thirty in more cells than the hurdle alone was — 8, 20 and 18 of
+42 against section 16's 6, 15 and 17 — while on the decade's net it is
+still 0 of 42 at every hurdle, because the clawback gives back carry and
+the 2% is what sets the book. With both halves in both documents the
+rebate is perf × h_eff on each side and the bigger incentive fee gets the
+bigger one, so g\* against clawed zero-and-thirty is 16% + h_eff — 18%,
+22% and 28% — and the investor prefers zero-and-thirty in 42 of 42 at
+every hurdle, on the net and on the bill. The interim test at
+two-and-twenty keeps less carry than the terminal at 2% and within 10% of
+it at 5% and 8%, as it did at zero-and-thirty. The treasury escrow: the
+manager keeps 30% of its growth to the dollar in every cell where it and
+the cash escrow both keep something; at 2% it is worth less than the fund
+escrow in at least 80 of the 112 charged cells and at 4% in at least 56,
+the cells treasuries win in being the big ones, so at 4% every charged
+cell at $100bn has a treasury escrow worth more than the fund's; and the
+22 cells that return everything at 8% stay 22 at 2% and fall to 20 at 4%,
+the two $2bn cells the fund escrow lifted over their line.
+
+Seven predictions; two failed. The clawback took the whole carry where
+the prediction said it would take the compounded hurdle's share of it, and
+the clawed two-and-twenty beats plain zero-and-thirty on the net in 19
+and 22 cells, where section 16 found none.
+
+**The investor's decade net of fees, $m, and the manager's take, at 20%
+participation under each arm — the plain base, then zero-and-thirty and
+two-and-twenty with the hurdle alone, with the terminal clawback and with
+the interim one:**
+
+```
+   5% hurdle            0-30 plain       0-30 none     0-30 terminal   0-30 interim      2-20 none    2-20 terminal   2-20 interim
+   $0.1bn               100     43        114    34       123     26      146     25       95     40      102     32      112     32
+   $1bn                 794    340        893   271     1,003    161    1,145    171      717    331      795    253      831    267
+   $2bn               1,458    625      1,646   499     1,878    267    2,075    307    1,291    619    1,450    459    1,491    476
+   $5bn               3,067  1,315      3,466   977     4,051    392    4,270    424    2,618  1,420    3,039    999    3,002  1,012
+   $10bn              6,143  2,633      6,904 1,921     8,060    766    8,394    606    5,459  2,911    6,286  2,084    6,319  2,132
+   $20bn              8,322  3,567      9,723 2,182    11,905      0   11,911      0    6,682  4,996    7,598  4,079    7,544  4,135
+   $100bn             8,574  3,675     12,202    47    12,249      0   12,249      0   -6,571 18,803   -6,571 18,803   -6,571 18,803
+```
+
+**Two-and-twenty against plain zero-and-thirty and against zero-and-thirty
+with the same document — g\*, the algebra's call, and the cells of 42 the
+investor prefers two-and-twenty in on the net and on the bill, with the
+algebra's score on each:**
+
+```
+                                        against plain 0-and-30                       against the same document
+                             g*     algebra   net  agrees   bill  agrees          g*    algebra   net   bill
+   hurdle alone     2%     12.0%        8       0     34       6     40          18.0%      0       0     0
+                    5%      6.0%       29       0     13      15     28          21.0%      0       0     0
+                    8%      any        42       0      0      17     17          24.0%      0       0     0
+   terminal         2%     11.6%        9       0     33      15     34          18.2%      0       0     0
+                    5%      3.5%       32      19     29      28     38          22.3%      0       0     0
+                    8%      any        42      22     22      28     28          27.6%      0       0     0
+   interim          2%     11.6%        9      18     33      24     27          18.2%      0       0     0
+                    5%      3.5%       32      22     32      28     38          22.3%      0       0     0
+                    8%      any        42      22     22      28     28          27.6%      0       0     0
+```
+
+(The hurdle-alone rows are section 16's numbers, reproduced.)
+
+**The clawback is a hurdle of ((1 + h)¹⁰ − 1) / 10 on the capital, and at
+two-and-twenty it is read on a NAV ten years of 2% have come out of.** The
+identity held in 126 of 126 terminal cells that kept anything: the rebate
+is 30% or 20% of the capital times 2.19%, 6.27% or 11.56% a year — the
+2,515-bar decade, not the 2,520 the prediction compounded — whatever years
+the yearly clause charged. That part was arithmetic. What it does at
+two-and-twenty was not. The lifetime line compounds from the capital and
+the NAV it is read on has paid 2% a year for ten years, so the fund stands
+under its line at wind-up in 5, 14 and 33 cells of 42 and the whole carry
+comes back: across the surface two-and-twenty charged $13.5bn at a 5%
+hurdle and keeps $0.9bn, charged $10.2bn at 8% and keeps $0.7m. A
+two-and-twenty document with an 8% hurdle and a clawback is two-and-nothing
+on this tape. The $10bn fund at 20% and 5% ends 2024 at $15,459m with
+$830m charged along the way, and $15,459m + $830m is $15m over a line at
+$16,274m, so it keeps $3m. The prediction had the bill cheaper in 8, 20
+and 18 cells; it is 15, 28 and 28, because the rebate is not the
+compounded hurdle's share of the carry but, in a third of the surface, all
+of it.
+
+**And that is enough to turn section 16 round — against the base it used.**
+Section 16 found the hurdled two-and-twenty cheaper on the bill in 15
+cells at 5% and better for the investor on the net in none, because the
+2% out of the NAV shrinks the book by more than the hurdle rebates. Under
+the terminal clawback the investor is ahead on the net in 19 cells at 5%
+and 22 at 8%; under the interim one in 18, 22 and 22, the 18 at a 2%
+hurdle all under the knee. The $10bn fund at 20% and 5%: a bill $549m
+lower than plain zero-and-thirty's, a book $405m smaller, the investor
+$144m ahead. At $1bn and 20% the two are a wash — $87m less bill, $86m
+less book, $1m — and the cells it loses are the ones past the knee, where
+the gross is flat dollars and 2% of the NAV is most of it: $20bn pays
+$512m more and grosses $212m less. The interim arm wins at a 2% hurdle
+where the terminal does not because its refunds go back into the book in
+the December they are made: the $1bn fund at 20% is charged $182m, gets
+$99m back along the way, and grosses $1,136m on the bigger NAV — $2m more
+than plain zero-and-thirty's $1,134m — against a bill $42m smaller. So
+section 16's sentence, that a hurdle on two-and-twenty moves the bill and
+not the answer, is a sentence about the hurdle; the clawback moves both.
+
+**Against the document the investor would actually be offered, it moves
+neither.** With the same hurdle and the same clawback in both schedules the
+rebate is on both sides and the 30% gets more of it than the 20%, so g\*
+rises to 18%, 22% and 28% and the investor prefers zero-and-thirty in 42
+cells of 42 at every hurdle, on the net and on the bill, under the hurdle
+alone and under both clawbacks. Section 15's answer stands with the
+document finished: the only thing a hurdle or a clawback can do for
+two-and-twenty is give back carry, the 2% is $158bn across the surface at
+every hurdle and under every clause, and the turn-round above is what
+happens when the other schedule has no clause in it at all.
+
+**The interim test at two-and-twenty keeps half the terminal's carry at
+2% and the same at 5% and 8%.** $5.5bn against $10.5bn, $0.81bn against
+$0.90bn (9.7% under), $2.3m against $0.7m. The prediction held. And the
+interim test leaves the manager under the cap the terminal test would have
+left him on, in 99 of the 131 interim cells that kept anything, $18.9bn
+across both schedules: a refund raises the mark, the next year's hurdle is
+5% of a mark that stands over the lifetime line while the line grows 5% of
+itself, and the clause exempts the difference — 30% × 5% × (mark − line),
+which the test `test_the_interim_test_can_leave_the_manager_under_the_cap…`
+shows to the dollar on a four-year walk. No test hands a manager dollars
+he did not charge.
+
+**Treasuries are a third of the fund's growth at 2% and two thirds of it
+at 4%, and the same arithmetic.** The manager keeps 30% of the escrow's
+growth to the dollar in 75 of 75 cells under every escrow, so the only
+question is the growth: median 5.2% at 2% (3.3% to 7.8%), 10.9% at 4%
+(6.7% to 16.1%), against the fund's 16.6%. The 2% escrow is worth less
+than the fund's in 96 of the 112 charged cells and the 4% one in 84; at
+$100bn, where the flat gross is 1–3% of the NAV over the decade, both
+rates beat the book in 8 of 8, and the manager keeps $30.4bn, $9.8bn and
+$0.2bn at 2% and $31.2bn, $10.2bn and $0.2bn at 4%, between cash and the
+fund in every row. The 22 cells at 8% stay 22 at 2% and are 20 at 4%, the
+same two $2bn cells: on $398m of charges the fund escrow was worth $484m
+and put a fund $46m under its line $39m over it, so the manager keeps
+$12m; treasuries at 2% are worth $424m and leave it $21m under, and at
+4% $451m, $6m over — the manager keeps $2m. A treasury escrow never shrinks, which the fund's did
+not either on a tape that ends on its high; the difference between them
+is which number the document fixes.
+
+So: a clawback is a hurdle compounded through the whole life and spread
+flat, 6.3% a year for a 5% clause, and at two-and-twenty it is tested on
+a NAV the management fee has been coming out of, so it takes most of the
+carry and at 8% all of it. That is enough to make two-and-twenty the
+cheaper document against a zero-and-thirty with no clause, in half the
+surface, and not enough to make it the cheaper document against a
+zero-and-thirty with the same clause, anywhere — the bigger incentive fee
+gets the bigger rebate. The escrow's rate moves the manager's take by 30%
+of whatever it earns and nothing else.
+
+What this does not do: the arms are the yearly hard hurdle; the
+compounding hurdle and the catch-up under the clawback are in sections 18
+and 19 at zero-and-thirty and would score the same way. The treasury rate
+is flat across the decade, and the decade had a 0% and a 5% in it. And
+the comparison is still the investor's decade on net dollars: a
+two-and-twenty manager who keeps $0.7m of carry on a surface that grossed
+$203bn is not a manager, and the equilibrium-size literature is about why
+that document is not offered.
 
 ### What this still does not model
 

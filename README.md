@@ -184,13 +184,28 @@ a fifth richer on the growth, to the dollar, and lifts two funds over a
 line their decade was under. And at two-and-twenty the nine cells are
 gone — the 2% drags the NAV $270m under a line that compounds without it
 — while the management fee across the surface is ten times the carry.
+The seventeenth asks section 15's question of the finished document —
+which schedule should the investor sign once it has a hurdle and a
+clawback in it — and puts the escrow in treasuries. A clawback is a
+bigger hurdle than the one in the clause: the rebate is the hurdle
+compounded through every year and spread flat, 6.3% a year for a 5%
+clause, to the dollar in 126 cells of 126, and at two-and-twenty it is
+read on a NAV ten years of 2% have come out of, so the carry mostly comes
+back — $13.5bn charged at 5%, $0.9bn kept; at 8% $0.7m of $10.2bn. That
+is enough to make the clawed two-and-twenty the cheaper document against
+a zero-and-thirty with no clause in 19 and 22 cells of 42 on the net,
+where the hurdle alone managed none, and not enough against a
+zero-and-thirty with the same clause, anywhere, because the bigger
+incentive fee gets the bigger rebate. The treasury escrow moves the take
+by 30% of what it earns and nothing else, a third of the fund's growth at
+2% and two thirds at 4%.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-447 tests.
+452 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 447 passed
+python -m pytest -q                 # 452 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
