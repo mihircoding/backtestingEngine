@@ -1,0 +1,1134 @@
+{
+  "focus": 0.3,
+  "replaces": [
+    0.0,
+    0.5,
+    1.0
+  ],
+  "n_seeds": 45,
+  "horizon": 1000,
+  "clean_stale": true,
+  "base_from": [
+    "results/queue_melt.json",
+    "results/queue_focus.json",
+    "results/cancel_rate.json"
+  ],
+  "section_11_clean_cell_reproduced": true,
+  "cells": {
+    "0.15_0.3_clean_r0.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 28,
+          "median_ahead": 123,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 22.25,
+          "melt_events": 22.25,
+          "held_markout": 1.3035714285714104,
+          "melt_markout": 1.3035714285714104,
+          "held_adverse": 0.1428571428570637,
+          "melt_adverse": 0.1428571428570637,
+          "traded_share": 0.9197894084855992,
+          "cancelled_share": 0.08021059151440074,
+          "held_cancelled_share": 0.08021059151440074
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 49,
+          "median_ahead": 623,
+          "held_fill_rate": 0.9387755102040817,
+          "melt_fill_rate": 0.9387755102040817,
+          "held_events": 87.80434782608695,
+          "melt_events": 89.45652173913044,
+          "held_markout": 1.5543478260868404,
+          "melt_markout": 1.4999999999998097,
+          "held_adverse": 0.2934782608693601,
+          "melt_adverse": 0.4239130434779989,
+          "traded_share": 0.7709090909090909,
+          "cancelled_share": 0.19969413763806287,
+          "held_cancelled_share": 0.07663551401869159
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 58,
+          "median_ahead": 2150,
+          "held_fill_rate": 0.7413793103448276,
+          "melt_fill_rate": 0.8275862068965517,
+          "held_events": 232.46511627906978,
+          "melt_events": 175.875,
+          "held_markout": 1.8837209302324642,
+          "melt_markout": 2.0937499999999907,
+          "held_adverse": 0.5930232558137446,
+          "melt_adverse": 0.9687499999998295,
+          "traded_share": 0.6910089349372734,
+          "cancelled_share": 0.23315787078472716,
+          "held_cancelled_share": 0.06298448142473567
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 45,
+          "median_ahead": 8155,
+          "held_fill_rate": 0.4,
+          "melt_fill_rate": 0.6444444444444445,
+          "held_events": 642.5,
+          "melt_events": 531.8275862068965,
+          "held_markout": 1.611111111110988,
+          "melt_markout": 1.7068965517240555,
+          "held_adverse": 0.3055555555555145,
+          "melt_adverse": 0.6724137931033758,
+          "traded_share": 0.5410540319930459,
+          "cancelled_share": 0.30317068258191726,
+          "held_cancelled_share": 0.009556570871275163
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 45,
+          "median_ahead": 30155,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.252337398671281,
+          "cancelled_share": 0.2383642012327657,
+          "held_cancelled_share": 0.0026372526935667415
+        }
+      ]
+    },
+    "0.15_0.3_clean_r1.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 17,
+          "median_ahead": 76,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 9.176470588235293,
+          "melt_events": 9.176470588235293,
+          "held_markout": 0.41176470588214564,
+          "melt_markout": 0.41176470588214564,
+          "held_adverse": -0.05882352941221276,
+          "melt_adverse": -0.05882352941221276,
+          "traded_share": 1.0,
+          "cancelled_share": 0.0,
+          "held_cancelled_share": 0.0
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 52,
+          "median_ahead": 603,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 52.63461538461539,
+          "melt_events": 52.0,
+          "held_markout": 0.49038461538466127,
+          "melt_markout": 0.5673076923076683,
+          "held_adverse": -0.22115384615394562,
+          "melt_adverse": -0.1730769230770936,
+          "traded_share": 0.973295246952536,
+          "cancelled_share": 0.026704753047464044,
+          "held_cancelled_share": 0.0
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 52,
+          "median_ahead": 2216,
+          "held_fill_rate": 0.9807692307692307,
+          "melt_fill_rate": 0.9807692307692307,
+          "held_events": 179.0,
+          "melt_events": 191.31372549019608,
+          "held_markout": 0.9117647058823596,
+          "melt_markout": 1.0098039215686008,
+          "held_adverse": 0.08823529411751108,
+          "melt_adverse": 0.19607843137234282,
+          "traded_share": 0.9394993045897079,
+          "cancelled_share": 0.05948621451362186,
+          "held_cancelled_share": 0.019479669475578828
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 54,
+          "median_ahead": 8254,
+          "held_fill_rate": 0.7407407407407407,
+          "melt_fill_rate": 0.7222222222222222,
+          "held_events": 582.975,
+          "melt_events": 562.9230769230769,
+          "held_markout": 1.1125000000001606,
+          "melt_markout": 1.3076923076923936,
+          "held_adverse": 0.21249999999994884,
+          "melt_adverse": 0.39743589743586394,
+          "traded_share": 0.6617803704791768,
+          "cancelled_share": 0.14685468414941474,
+          "held_cancelled_share": 0.04534762649911367
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 50,
+          "median_ahead": 30243,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.24882797289930692,
+          "cancelled_share": 0.15313903382394933,
+          "held_cancelled_share": 0.01761155673234172
+        }
+      ]
+    },
+    "0.3_0.3_clean_r0.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 29,
+          "median_ahead": 124,
+          "held_fill_rate": 0.9310344827586207,
+          "melt_fill_rate": 0.9310344827586207,
+          "held_events": 11.62962962962963,
+          "melt_events": 11.62962962962963,
+          "held_markout": 2.314814814814815,
+          "melt_markout": 2.314814814814815,
+          "held_adverse": 0.5555555555554713,
+          "melt_adverse": 0.5555555555554713,
+          "traded_share": 0.451693851944793,
+          "cancelled_share": 0.5065872020075283,
+          "held_cancelled_share": 0.5065872020075283
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 35,
+          "median_ahead": 624,
+          "held_fill_rate": 0.8857142857142857,
+          "melt_fill_rate": 0.9142857142857143,
+          "held_events": 106.19354838709677,
+          "melt_events": 64.25,
+          "held_markout": 3.370967741935306,
+          "melt_markout": 3.5781249999999876,
+          "held_adverse": 1.241935483870755,
+          "melt_adverse": 1.687500000000064,
+          "traded_share": 0.5009648784253184,
+          "cancelled_share": 0.4486202238517947,
+          "held_cancelled_share": 0.10956194519490545
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 32,
+          "median_ahead": 2125,
+          "held_fill_rate": 0.71875,
+          "melt_fill_rate": 0.84375,
+          "held_events": 409.6521739130435,
+          "melt_events": 162.62962962962962,
+          "held_markout": 3.6086956521739673,
+          "melt_markout": 2.1851851851849875,
+          "held_adverse": 2.1739130434784464,
+          "melt_adverse": 0.7037037037036427,
+          "traded_share": 0.4507342770534742,
+          "cancelled_share": 0.464801789340475,
+          "held_cancelled_share": 0.02859118867535831
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 32,
+          "median_ahead": 8125,
+          "held_fill_rate": 0.03125,
+          "melt_fill_rate": 0.71875,
+          "held_events": 776.0,
+          "melt_events": 481.6521739130435,
+          "held_markout": -1.4210854715202004e-12,
+          "melt_markout": 3.239130434782814,
+          "held_adverse": -2.5000000000005684,
+          "melt_adverse": 1.7391304347828807,
+          "traded_share": 0.3564114203063572,
+          "cancelled_share": 0.4866747705398564,
+          "held_cancelled_share": 0.007474284307465052
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 32,
+          "median_ahead": 30125,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.17292973345311724,
+          "cancelled_share": 0.40213059075187924,
+          "held_cancelled_share": 0.002015647984663232
+        }
+      ]
+    },
+    "0.3_0.3_clean_r1.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 12,
+          "median_ahead": 102,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 12.833333333333334,
+          "melt_events": 12.833333333333334,
+          "held_markout": 0.08333333333302069,
+          "melt_markout": 0.08333333333302069,
+          "held_adverse": -0.5000000000002558,
+          "melt_adverse": -0.5000000000002558,
+          "traded_share": 1.0,
+          "cancelled_share": 0.0,
+          "held_cancelled_share": 0.0
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 39,
+          "median_ahead": 622,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 43.38461538461539,
+          "melt_events": 39.61538461538461,
+          "held_markout": 0.3461538461540415,
+          "melt_markout": 0.3974358974360461,
+          "held_adverse": -0.17948717948705267,
+          "melt_adverse": -0.11538461538454688,
+          "traded_share": 0.8876550998948475,
+          "cancelled_share": 0.11234490010515247,
+          "held_cancelled_share": 0.06649842271293376
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 68,
+          "median_ahead": 2203,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 166.11764705882354,
+          "melt_events": 158.66176470588235,
+          "held_markout": 0.8455882352942263,
+          "melt_markout": 0.7867647058824733,
+          "held_adverse": 0.13970588235298131,
+          "melt_adverse": 0.1102941176471048,
+          "traded_share": 0.8356348917533343,
+          "cancelled_share": 0.16436510824666578,
+          "held_cancelled_share": 0.059380845671091025
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 61,
+          "median_ahead": 8529,
+          "held_fill_rate": 0.7377049180327869,
+          "melt_fill_rate": 0.7540983606557377,
+          "held_events": 671.4444444444445,
+          "melt_events": 584.2391304347826,
+          "held_markout": 0.9888888888889369,
+          "melt_markout": 1.032608695652285,
+          "held_adverse": 0.3111111111110808,
+          "melt_adverse": 0.30434782608692684,
+          "traded_share": 0.5870769743008835,
+          "cancelled_share": 0.34188402282918284,
+          "held_cancelled_share": 0.0884395594850767
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 45,
+          "median_ahead": 30597,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.11499731172729823,
+          "cancelled_share": 0.32210947098608383,
+          "held_cancelled_share": 0.010554561338187532
+        }
+      ]
+    },
+    "0.45_0.3_clean_r0.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 8,
+          "median_ahead": 53,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 8.25,
+          "melt_events": 8.25,
+          "held_markout": -1.8749999999998934,
+          "melt_markout": -1.8749999999998934,
+          "held_adverse": -3.9374999999996163,
+          "melt_adverse": -3.9374999999996163,
+          "traded_share": 0.5566801619433198,
+          "cancelled_share": 0.4433198380566802,
+          "held_cancelled_share": 0.4433198380566802
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 8,
+          "median_ahead": 553,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 110.75,
+          "melt_events": 28.875,
+          "held_markout": -1.124999999999865,
+          "melt_markout": -3.562500000000135,
+          "held_adverse": -3.9999999999999147,
+          "melt_adverse": -5.687500000000689,
+          "traded_share": 0.37672452158433467,
+          "cancelled_share": 0.6232754784156653,
+          "held_cancelled_share": 0.048731642189586116
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 8,
+          "median_ahead": 2053,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 317.75,
+          "melt_events": 84.75,
+          "held_markout": 7.687500000000469,
+          "melt_markout": 1.875000000000604,
+          "held_adverse": 5.8125000000005755,
+          "melt_adverse": -0.6874999999995524,
+          "traded_share": 0.2841033102946526,
+          "cancelled_share": 0.7158966897053474,
+          "held_cancelled_share": 0.013277555474718079
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 8,
+          "median_ahead": 8053,
+          "held_fill_rate": 0.25,
+          "melt_fill_rate": 1.0,
+          "held_events": 935.0,
+          "melt_events": 340.375,
+          "held_markout": -1.2500000000002842,
+          "melt_markout": 4.437500000000227,
+          "held_adverse": -2.5000000000005684,
+          "melt_adverse": 2.812499999999929,
+          "traded_share": 0.2367041895370112,
+          "cancelled_share": 0.7632958104629888,
+          "held_cancelled_share": 0.0033956647129965577
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 8,
+          "median_ahead": 30053,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.25,
+          "held_events": null,
+          "melt_events": 879.5,
+          "held_markout": null,
+          "melt_markout": 0.5000000000002558,
+          "held_adverse": null,
+          "melt_adverse": -0.49999999999954525,
+          "traded_share": 0.16911440618061158,
+          "cancelled_share": 0.7389955674569844,
+          "held_cancelled_share": 0.000910625628913819
+        }
+      ]
+    },
+    "0.45_0.3_clean_r0.5": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 28,
+          "median_ahead": 89,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 53.57142857142857,
+          "melt_events": 53.57142857142857,
+          "held_markout": 2.5178571428570353,
+          "melt_markout": 2.5178571428570353,
+          "held_adverse": 0.05357142857153211,
+          "melt_adverse": 0.05357142857153211,
+          "traded_share": 0.38318863456985003,
+          "cancelled_share": 0.6168113654301499,
+          "held_cancelled_share": 0.6168113654301499
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 34,
+          "median_ahead": 589,
+          "held_fill_rate": 0.9117647058823529,
+          "melt_fill_rate": 1.0,
+          "held_events": 193.6451612903226,
+          "melt_events": 115.58823529411765,
+          "held_markout": 3.3064516129031984,
+          "melt_markout": 4.470588235294023,
+          "held_adverse": 1.8387096774193787,
+          "melt_adverse": 2.24999999999996,
+          "traded_share": 0.38172427899365924,
+          "cancelled_share": 0.6182757210063408,
+          "held_cancelled_share": 0.14547964818981388
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 31,
+          "median_ahead": 2090,
+          "held_fill_rate": 0.4838709677419355,
+          "melt_fill_rate": 0.8709677419354839,
+          "held_events": 468.53333333333336,
+          "melt_events": 336.1111111111111,
+          "held_markout": 3.766666666666557,
+          "melt_markout": 4.740740740740745,
+          "held_adverse": 1.9333333333334697,
+          "melt_adverse": 2.7222222222223253,
+          "traded_share": 0.2257293820353779,
+          "cancelled_share": 0.7131173903055364,
+          "held_cancelled_share": 0.033754498813079105
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 31,
+          "median_ahead": 8090,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.22580645161290322,
+          "held_events": null,
+          "melt_events": 710.5714285714286,
+          "held_markout": null,
+          "melt_markout": 0.6428571428569642,
+          "held_adverse": null,
+          "melt_adverse": -1.071428571428612,
+          "traded_share": 0.05271095724148909,
+          "cancelled_share": 0.7507869237350524,
+          "held_cancelled_share": 0.008770568455401022
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 31,
+          "median_ahead": 30090,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.007215296342528354,
+          "cancelled_share": 0.48457025913564306,
+          "held_cancelled_share": 0.002361525562657038
+        }
+      ]
+    },
+    "0.45_0.3_clean_r1.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 6,
+          "median_ahead": 144,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 9.166666666666666,
+          "melt_events": 9.166666666666666,
+          "held_markout": 2.368475785867001e-13,
+          "melt_markout": 2.368475785867001e-13,
+          "held_adverse": -0.4166666666662877,
+          "melt_adverse": -0.4166666666662877,
+          "traded_share": 1.0,
+          "cancelled_share": 0.0,
+          "held_cancelled_share": 0.0
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 26,
+          "median_ahead": 656,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 51.30769230769231,
+          "melt_events": 48.46153846153846,
+          "held_markout": 0.3076923076921918,
+          "melt_markout": 0.2115384615383238,
+          "held_adverse": -0.17307692307687497,
+          "melt_adverse": -0.269230769230743,
+          "traded_share": 0.8639414645945456,
+          "cancelled_share": 0.13605853540545443,
+          "held_cancelled_share": 0.05950293281731874
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 87,
+          "median_ahead": 2564,
+          "held_fill_rate": 0.9770114942528736,
+          "melt_fill_rate": 0.9770114942528736,
+          "held_events": 206.2,
+          "melt_events": 187.5529411764706,
+          "held_markout": 0.5823529411764425,
+          "melt_markout": 0.5823529411764425,
+          "held_adverse": 0.058823529411811515,
+          "melt_adverse": 0.06470588235299936,
+          "traded_share": 0.6682068024961773,
+          "cancelled_share": 0.32645369260652146,
+          "held_cancelled_share": 0.19592511468363846
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 61,
+          "median_ahead": 8621,
+          "held_fill_rate": 0.639344262295082,
+          "melt_fill_rate": 0.6885245901639344,
+          "held_events": 708.2564102564103,
+          "melt_events": 472.8333333333333,
+          "held_markout": 0.769230769230762,
+          "melt_markout": 0.8095238095238515,
+          "held_adverse": 0.20512820512831006,
+          "melt_adverse": 0.2738095238095793,
+          "traded_share": 0.4204217791268842,
+          "cancelled_share": 0.4949164359608149,
+          "held_cancelled_share": 0.11936501343440506
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 45,
+          "median_ahead": 31522,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.14056616822142648,
+          "cancelled_share": 0.47398286294688574,
+          "held_cancelled_share": 0.01969308105102416
+        }
+      ]
+    },
+    "0.15_1.0_clean_r0.0": {
+      "horizon": 1000,
+      "buckets": [
+        {
+          "lo": 0,
+          "hi": 200,
+          "n": 19,
+          "median_ahead": 84,
+          "held_fill_rate": 1.0,
+          "melt_fill_rate": 1.0,
+          "held_events": 8.578947368421053,
+          "melt_events": 8.578947368421053,
+          "held_markout": 0.15789473684196165,
+          "melt_markout": 0.15789473684196165,
+          "held_adverse": -0.4736842105267077,
+          "melt_adverse": -0.4736842105267077,
+          "traded_share": 1.0,
+          "cancelled_share": 0.0,
+          "held_cancelled_share": 0.0
+        },
+        {
+          "lo": 200,
+          "hi": 1000,
+          "n": 50,
+          "median_ahead": 603,
+          "held_fill_rate": 0.98,
+          "melt_fill_rate": 0.98,
+          "held_events": 59.775510204081634,
+          "melt_events": 58.42857142857143,
+          "held_markout": 1.0816326530611688,
+          "melt_markout": 1.0204081632652482,
+          "held_adverse": 0.16326530612235848,
+          "melt_adverse": 0.1020408163264378,
+          "traded_share": 0.9803840594672724,
+          "cancelled_share": 0.01961594053272765,
+          "held_cancelled_share": 0.0
+        },
+        {
+          "lo": 1000,
+          "hi": 5000,
+          "n": 63,
+          "median_ahead": 2213,
+          "held_fill_rate": 0.8888888888888888,
+          "melt_fill_rate": 0.9047619047619048,
+          "held_events": 236.71428571428572,
+          "melt_events": 232.2280701754386,
+          "held_markout": 1.401785714285632,
+          "melt_markout": 1.3684210526314562,
+          "held_adverse": 0.2499999999998995,
+          "melt_adverse": 0.1842105263156718,
+          "traded_share": 0.836244183983954,
+          "cancelled_share": 0.10085415273779148,
+          "held_cancelled_share": 0.05788044590593404
+        },
+        {
+          "lo": 5000,
+          "hi": 20000,
+          "n": 48,
+          "median_ahead": 8243,
+          "held_fill_rate": 0.5416666666666666,
+          "melt_fill_rate": 0.6458333333333334,
+          "held_events": 659.8461538461538,
+          "melt_events": 628.0967741935484,
+          "held_markout": 1.9038461538460074,
+          "melt_markout": 1.9354838709675861,
+          "held_adverse": 0.807692307692065,
+          "melt_adverse": 0.9354838709673954,
+          "traded_share": 0.700448604259505,
+          "cancelled_share": 0.1500042227421991,
+          "held_cancelled_share": 0.017785196556229538
+        },
+        {
+          "lo": 20000,
+          "hi": 1000000000,
+          "n": 45,
+          "median_ahead": 30249,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0,
+          "held_events": null,
+          "melt_events": null,
+          "held_markout": null,
+          "melt_markout": null,
+          "held_adverse": null,
+          "melt_adverse": null,
+          "traded_share": 0.28877082251428116,
+          "cancelled_share": 0.1608502231599743,
+          "held_cancelled_share": 0.002840614025849515
+        }
+      ]
+    }
+  },
+  "flow": {
+    "0.15_0.3_clean_r0.0": {
+      "spread_ticks": 2.4025037688285047,
+      "trades_per_event": 0.6678666666666667,
+      "shares_per_event": 35.63330416666667,
+      "live_cancels_per_event": 0.14915833333333334,
+      "live_share_of_cancels": 1.0,
+      "live_orders": 652.0833333333334
+    },
+    "0.15_0.3_clean_r1.0": {
+      "spread_ticks": 1.7378708333333541,
+      "trades_per_event": 0.7035625,
+      "live_cancels_per_event": 0.14915833333333334,
+      "replaced_share": 1.0,
+      "live_orders": 2914.75,
+      "touch_depth": 4343.5,
+      "orders_at_touch": 82.83333333333333
+    },
+    "0.3_0.3_clean_r0.0": {
+      "spread_ticks": 4.381437210280794,
+      "trades_per_event": 0.356075,
+      "live_cancels_per_event": 0.2852291666666667,
+      "replaced_share": 0.0,
+      "live_orders": 8.583333333333334,
+      "touch_depth": 88.625,
+      "orders_at_touch": 1.8333333333333333
+    },
+    "0.3_0.3_clean_r1.0": {
+      "spread_ticks": 1.3448333333335085,
+      "trades_per_event": 0.5897416666666666,
+      "live_cancels_per_event": 0.300025,
+      "replaced_share": 1.0,
+      "live_orders": 2187.5833333333335,
+      "touch_depth": 1769.2083333333333,
+      "orders_at_touch": 35.083333333333336
+    },
+    "0.45_0.3_clean_r0.0": {
+      "spread_ticks": 4.476154581335781,
+      "trades_per_event": 0.13304583333333336,
+      "live_cancels_per_event": 0.30680416666666666,
+      "replaced_share": 0.0,
+      "live_orders": 1.75,
+      "touch_depth": 45.583333333333336,
+      "orders_at_touch": 0.9166666666666666
+    },
+    "0.45_0.3_clean_r0.5": {
+      "spread_ticks": 3.7709988297480397,
+      "trades_per_event": 0.2904833333333333,
+      "live_cancels_per_event": 0.4314458333333333,
+      "replaced_share": 0.5007510875532448,
+      "live_orders": 7.916666666666667,
+      "touch_depth": 83.16666666666667,
+      "orders_at_touch": 1.9166666666666667
+    },
+    "0.45_0.3_clean_r1.0": {
+      "spread_ticks": 1.0861541666667829,
+      "trades_per_event": 0.46936249999999996,
+      "live_cancels_per_event": 0.45081666666666664,
+      "replaced_share": 1.0,
+      "live_orders": 1588.4166666666667,
+      "touch_depth": 2039.6666666666667,
+      "orders_at_touch": 39.166666666666664
+    },
+    "0.15_1.0_clean_r0.0": {
+      "spread_ticks": 2.0875723136498783,
+      "trades_per_event": 0.6866791666666666,
+      "live_cancels_per_event": 0.14915833333333334,
+      "replaced_share": 0.0,
+      "live_orders": 267.5,
+      "touch_depth": 909.9583333333334,
+      "orders_at_touch": 17.25
+    }
+  },
+  "facts": {
+    "0.0": {
+      "n_trades": 34615,
+      "volume": 1832433,
+      "live_share_of_cancels": 1.0,
+      "replaced_share": 0.0,
+      "spread_mean": 0.021140717903545776,
+      "spread_at_floor": 0.35206502372324877,
+      "depth": {
+        "buy": [
+          [
+            100.13,
+            393
+          ],
+          [
+            100.12,
+            1716
+          ],
+          [
+            100.11,
+            3046
+          ],
+          [
+            100.1,
+            2164
+          ],
+          [
+            100.09,
+            3258
+          ],
+          [
+            100.08,
+            2259
+          ],
+          [
+            100.07,
+            2396
+          ],
+          [
+            100.06,
+            1126
+          ]
+        ],
+        "sell": [
+          [
+            100.16,
+            739
+          ],
+          [
+            100.17,
+            2700
+          ],
+          [
+            100.18,
+            3003
+          ],
+          [
+            100.19,
+            2775
+          ],
+          [
+            100.2,
+            1259
+          ],
+          [
+            100.21,
+            1176
+          ],
+          [
+            100.22,
+            517
+          ],
+          [
+            100.23,
+            95
+          ]
+        ]
+      },
+      "touch_depth": 566.0,
+      "hump": 3258,
+      "hump_level": 5,
+      "impact_exponent": 0.9439888157108465,
+      "hurst": 0.33903459184014956,
+      "hurst_seeds_1_5": [
+        0.379148890908094,
+        0.3705993034223924,
+        0.3289469244982209,
+        0.4698669690040001,
+        0.34228240065978016
+      ],
+      "live_orders": 319
+    },
+    "0.5": {
+      "n_trades": 35086,
+      "volume": 1852989,
+      "live_share_of_cancels": 1.0,
+      "replaced_share": 0.5050450692856182,
+      "spread_mean": 0.01951479999999767,
+      "spread_at_floor": 0.38828,
+      "depth": {
+        "buy": [
+          [
+            100.04,
+            1395
+          ],
+          [
+            100.03,
+            11126
+          ],
+          [
+            100.02,
+            55533
+          ],
+          [
+            100.01,
+            51059
+          ],
+          [
+            100.0,
+            31599
+          ],
+          [
+            99.99,
+            21200
+          ],
+          [
+            99.98,
+            8059
+          ],
+          [
+            99.97,
+            4011
+          ]
+        ],
+        "sell": [
+          [
+            100.07,
+            739
+          ],
+          [
+            100.08,
+            16097
+          ],
+          [
+            100.09,
+            71371
+          ],
+          [
+            100.1,
+            46430
+          ],
+          [
+            100.11,
+            30128
+          ],
+          [
+            100.12,
+            12689
+          ],
+          [
+            100.13,
+            8541
+          ],
+          [
+            100.14,
+            3835
+          ]
+        ]
+      },
+      "touch_depth": 1067.0,
+      "hump": 71371,
+      "hump_level": 3,
+      "impact_exponent": 0.9297994904326964,
+      "hurst": 0.32175554904781184,
+      "hurst_seeds_1_5": [
+        0.3929430416439136,
+        0.32258192926040696,
+        0.32121935547896724,
+        0.3572686086786587,
+        0.31417985288790184
+      ],
+      "live_orders": 3646
+    },
+    "1.0": {
+      "n_trades": 35248,
+      "volume": 1859847,
+      "live_share_of_cancels": 1.0,
+      "replaced_share": 1.0,
+      "spread_mean": 0.018840200000000567,
+      "spread_at_floor": 0.409,
+      "depth": {
+        "buy": [
+          [
+            100.05,
+            9900
+          ],
+          [
+            100.04,
+            119892
+          ],
+          [
+            100.03,
+            103420
+          ],
+          [
+            100.02,
+            63823
+          ],
+          [
+            100.01,
+            37068
+          ],
+          [
+            100.0,
+            18578
+          ],
+          [
+            99.99,
+            9249
+          ],
+          [
+            99.98,
+            4242
+          ]
+        ],
+        "sell": [
+          [
+            100.08,
+            739
+          ],
+          [
+            100.09,
+            6715
+          ],
+          [
+            100.1,
+            139790
+          ],
+          [
+            100.11,
+            107985
+          ],
+          [
+            100.12,
+            61323
+          ],
+          [
+            100.13,
+            31390
+          ],
+          [
+            100.14,
+            17070
+          ],
+          [
+            100.15,
+            7499
+          ]
+        ]
+      },
+      "touch_depth": 5319.5,
+      "hump": 139790,
+      "hump_level": 3,
+      "impact_exponent": 0.9333900638489628,
+      "hurst": 0.31116498354447397,
+      "hurst_seeds_1_5": [
+        0.3667203188283327,
+        0.3026082153419276,
+        0.3084596953380622,
+        0.34819366659124873,
+        0.3007373305320683
+      ],
+      "live_orders": 7152
+    }
+  },
+  "ratio_by_cell": {
+    "0.15_0.3_clean_r0.0": 1.7846515612434,
+    "0.15_0.3_clean_r1.0": 4.506362015704313,
+    "0.3_0.3_clean_r0.0": 0.7323400387305854,
+    "0.3_0.3_clean_r1.0": 1.7171816613208848,
+    "0.45_0.3_clean_r0.0": 0.3101080685788576,
+    "0.45_0.3_clean_r0.5": 0.07020761227334645,
+    "0.45_0.3_clean_r1.0": 0.8494803336055932,
+    "0.15_1.0_clean_r0.0": 4.66952590703605
+  },
+  "verdicts": [
+    {
+      "claim": "at 0.15 the ratio from 5,000 back rises with the re-posts, from 1.78 to between that and 3.19",
+      "measured": "re-post 0 -> 1: {0.0: 1.78, 1.0: 4.51}",
+      "held": false
+    },
+    {
+      "claim": "at 0.30 with re-posts the ratio is back over one (0.9-1.8); at 0.45 it stays under one at every re-post share, 0.3-0.8 with re-posts",
+      "measured": "0.30: {0.0: 0.73, 1.0: 1.72}; 0.45: {0.0: 0.31, 0.5: 0.07, 1.0: 0.85}",
+      "held": false
+    },
+    {
+      "claim": "the 20,000+ melt at 0.45 falls with the re-posts: 50-70% with every cancel a re-post, five points under none",
+      "measured": "{0.0: '73.9%', 0.5: '48.5%', 1.0: '47.4%'}",
+      "held": false
+    },
+    {
+      "claim": "at 0.45 the melting side's 20,000+ fill rate falls from 100% to under 70% with re-posts, and the held fill rate from 5,000-20,000 back is 40-65%",
+      "measured": "melt fill {0.0: '25.0%', 0.5: '0.0%', 1.0: '0.0%'}; held fill {0.0: '25.0%', 0.5: '0.0%', 1.0: '63.9%'}",
+      "held": true
+    },
+    {
+      "claim": "facts with re-posts: spread mean under 0.0198 and time at one tick over 45%; impact exponent under 1 and within 0.05 of 0.944; H under 0.5 and within 0.05 of 0.339",
+      "measured": "spread 0.0211 -> 0.0188, floor 35.2% -> 40.9%, impact 0.944 -> 0.933, H 0.339 -> 0.311",
+      "held": false
+    },
+    {
+      "claim": "the hump comes back: largest level over 20,000 shares, over 5,000 live orders, and the largest level one to three ticks out",
+      "measured": "hump 3,258 (level 5) -> 139,790 (level 3), live orders 319 -> 7,152",
+      "held": true
+    },
+    {
+      "claim": "section 9's uniform cell rerun clean: ratio 2-6 (from 24.3), 20,000+ melt 10-20% (from 4.9%)",
+      "measured": "ratio 4.67, melt 16.1%",
+      "held": true
+    }
+  ]
+}

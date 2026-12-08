@@ -51,6 +51,7 @@ Two caveats that belong next to the numbers rather than under them:
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 
 from .fees import FeeSchedule
@@ -133,7 +134,8 @@ class MakerOutcome:
 
 def warm_book(seed: int, n_events: int = WARMUP_EVENTS,
               cancel_focus: float = 1.0, p_cancel: float | None = None,
-              clean_stale: bool = False) -> LimitOrderBook:
+              clean_stale: bool = False,
+              p_replace: float = 0.0) -> LimitOrderBook:
     """A book shaped by the flow the rest of the project characterized.
 
     cancel_focus below 1.0 warms it under the touch-focused cancel stream of
@@ -141,12 +143,13 @@ def warm_book(seed: int, n_events: int = WARMUP_EVENTS,
     was built by the same flow that will be melting it. p_cancel and
     clean_stale go straight to simulate(): section 11 warms books under a
     higher cancel rate, and under a cancel stream that reaches a live order
-    every time.
+    every time. So does p_replace, section 12's share of cancels that are
+    re-posts a tick nearer the touch.
     """
     book = LimitOrderBook()
     seed_book(book, mid=100.0, levels=20, qty=200)
     simulate(book, n_events=n_events, seed=seed, cancel_focus=cancel_focus,
-             p_cancel=p_cancel, clean_stale=clean_stale)
+             p_cancel=p_cancel, clean_stale=clean_stale, p_replace=p_replace)
     return book
 
 
@@ -157,7 +160,8 @@ def rest_one_order(book: LimitOrderBook, improve_ticks: int = 0,
                    seed: int = 0, melt: bool = False,
                    pad_lot: int = PAD_LOT,
                    cancel_focus: float = 1.0,
-                   p_cancel: float | None = None) -> MakerOutcome | None:
+                   p_cancel: float | None = None,
+                   p_replace: float = 0.0) -> MakerOutcome | None:
     """Rest one buy order and follow it until it fills or the horizon ends.
 
     improve_ticks=0 joins the best bid, behind whatever is already there.
@@ -181,6 +185,11 @@ def rest_one_order(book: LimitOrderBook, improve_ticks: int = 0,
     do the melting cluster at the touch instead of landing anywhere. So is
     p_cancel, the share of events that are cancels (section 11); the horizon
     always starts from a clean list, so clean_stale has nothing to do here.
+    p_replace (section 12) lets a cancelled order in front of us come back a
+    tick nearer the touch: from our own level, that is in front of us at a
+    better price when the spread has room, and behind us at our price when
+    it does not. Either way it has left the queue ahead, and the accounting
+    below counts it as cancelled.
     """
     best_bid, best_ask = book.best_bid(), book.best_ask()
     if best_bid is None or best_ask is None:
@@ -243,7 +252,7 @@ def rest_one_order(book: LimitOrderBook, improve_ticks: int = 0,
     protect = [order_id] if melt else [order_id, *pad_ids]
     simulate(book, n_events=horizon, seed=seed + 7919, hook=watch,
              protected_ids=protect, cancel_focus=cancel_focus,
-             p_cancel=p_cancel)
+             p_cancel=p_cancel, p_replace=p_replace)
 
     if ahead_at_exit is None:
         still = book.queue_ahead(order_id)
@@ -313,7 +322,7 @@ def bucket(outcomes: list[MakerOutcome], edges=(0, 200, 1_000, 5_000, 20_000,
 def paired_melt(pads=(0, 500, 2_000, 8_000, 30_000), seeds=range(45),
                 horizon: int = 1_000, improve_ticks: int = 0,
                 cancel_focus: float = 1.0, p_cancel: float | None = None,
-                clean_stale: bool = False,
+                clean_stale: bool = False, p_replace: float = 0.0,
                 **kwargs) -> list[tuple[MakerOutcome, MakerOutcome]]:
     """The same order in the same book twice: queue held still, queue melting.
 
@@ -330,23 +339,33 @@ def paired_melt(pads=(0, 500, 2_000, 8_000, 30_000), seeds=range(45),
     sets the cancel share of events for warm-up and horizon both (section
     11); clean_stale applies to the warm-up only, since the horizon starts
     from a clean list anyway. The pairing survives both as well: neither
-    changes which event is drawn, only what a cancel reaches.
+    changes which event is drawn, only what a cancel reaches. p_replace
+    (section 12) applies to warm-up and horizon both, and the pairing
+    survives it for the same reason: the re-post draw has its own generator.
+
+    The warm book is built once per seed and deep-copied for each pad and
+    each side of the pair. It is the same book to the order: warming is a
+    deterministic function of the seed, and this only stops paying for it
+    ten times over. Sections 9-11 ran the warm-up every time and the numbers
+    are the same; cancel_replace_study.py checks that on one of their cells.
     """
+    warms = {seed: warm_book(seed, cancel_focus=cancel_focus, p_cancel=p_cancel,
+                             clean_stale=clean_stale, p_replace=p_replace)
+             for seed in seeds}
     pairs = []
     for pad in pads:
         for seed in seeds:
-            warm = dict(cancel_focus=cancel_focus, p_cancel=p_cancel,
-                        clean_stale=clean_stale)
-            held = rest_one_order(warm_book(seed, **warm),
+            warm = warms[seed]
+            held = rest_one_order(copy.deepcopy(warm),
                                   improve_ticks=improve_ticks, pad=pad,
                                   seed=seed, horizon=horizon, melt=False,
                                   cancel_focus=cancel_focus, p_cancel=p_cancel,
-                                  **kwargs)
-            melted = rest_one_order(warm_book(seed, **warm),
+                                  p_replace=p_replace, **kwargs)
+            melted = rest_one_order(copy.deepcopy(warm),
                                     improve_ticks=improve_ticks, pad=pad,
                                     seed=seed, horizon=horizon, melt=True,
                                     cancel_focus=cancel_focus, p_cancel=p_cancel,
-                                    **kwargs)
+                                    p_replace=p_replace, **kwargs)
             if held is not None and melted is not None:
                 pairs.append((held, melted))
     return pairs

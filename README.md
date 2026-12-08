@@ -226,6 +226,7 @@ python queue_study.py               # what a place in the queue is worth
 python melt_study.py                # and what holding the queue still was hiding
 python focus_study.py               # and whether it melts once the cancels know where the touch is
 python cancel_rate_study.py --part facts   # turn the cancel rate up; and the stylized facts on a clean cancel list
+python cancel_replace_study.py --part report   # let a cancel be a re-post, and keep the book at a busy touch
 python latency_study.py             # what a 15us disadvantage costs a market maker
 python auction_study.py             # the opening auction, where the rules differ
 ```
@@ -297,6 +298,13 @@ arithmetic held fixed, and by 0.45 the book is empty and the focus no longer
 matters. The same section finds the depth hump of section 2 was mostly a
 bookkeeping artifact: two thirds of the cancels were landing on orders that
 had already traded.
+Section 12 lets a cancel be a re-post one tick nearer the touch, the way
+most real cancels are, and the book keeps its depth at the rate that emptied
+it: 1,600 live orders, a one-tick spread, and a trade-to-cancel ratio of
+0.85, where the empty market gave 0.31. The rate that inverted the empty
+market does not invert the deep one, and a re-post into a wide spread turns
+out to be an improver - it steps in front of the queue rather than behind it,
+which is the one case that zeroes the fill rate.
 
 ### The event-driven backtester
 

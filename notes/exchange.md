@@ -884,8 +884,10 @@ inversion of an empty market. The spread at 0.45 is 4.6 ticks, trades per event 
 the flow's, and the 20,000+ row fills 38% of the time at 1,000 events (prediction 4 failed) not
 because the queue melted to nothing but because with no other depth every market sell that
 arrives hits our level. A real busy touch has ten cancels per trade *and* a deep book, because a
-real cancel is a re-post a tick away; this flow cannot have both, because a cancelled order here
-is gone and the flow's next passive limit order is its only replacement. Section 10's "a real
+real cancel is a re-post a tick away; ~~this flow cannot have both, because a cancelled order here
+is gone and the flow's next passive limit order is its only replacement~~ (section 12 gives the
+flow a re-post, and at 0.45 it has both: 1,588 live orders, a one-tick spread, and a ratio of
+0.85). Section 10's "a real
 busy touch inverts it" is still the right sentence, and what this run adds is that between the
 rate and the depth this flow can only give you one.
 
@@ -978,6 +980,178 @@ the flow to use from here on, and the table above is what changes when you do.
   queue, the adverse-selection sign and the join-or-improve table all belong to the 2,200-order
   book, and the one cell says the ratio and the held fill rate would both move.
 
+## 12. Let a cancel be a re-post
+
+Section 11 ended on a market with nothing in it. Turning the cancel rate up inverted the
+trade-to-cancel ratio in front of a resting order, and by the time it had, the rate had emptied the
+book: at a cancel share of 0.45 the warm book held three live orders and the spread was four and a
+half ticks, because a cancelled order here was gone and the flow's next passive limit order was its
+only replacement. A real busy touch has ten cancels per trade *and* a deep book, and the reason is
+that most real cancels are a quote being moved. `simulate()` can move one now: `p_replace` is the
+share of live cancels whose order comes straight back one tick nearer the touch, with its remaining
+size, at the back of that level's queue, never crossing the spread (`replace_price()`). At the touch
+of a one-tick market there is nowhere nearer to go and the re-post lands at the same price behind
+everyone who was already there, which is what a cancel-replace costs in a real one-tick book. The
+re-post draw has its own generator, so a run with and one without replacement see the same events
+in the same order, and the default of zero reproduces sections 1-11.
+
+Every cell in this section runs on a clean cancel list, which section 11 said was the flow to use
+from here on. `cancel_replace_study.py` runs section 10's short table — five pads, 45 seeds, 1,000
+events, held against melting — under a focus of 0.3 at cancel shares of 0.15, 0.30 and 0.45, each
+with every cancel a re-post and with none, and 0.45 at a half share as well. For the second thing
+section 11 left open it reruns section 9's uniform cell clean, and reads section 11's rerun of
+section 10's cell. `paired_melt()` now warms each seed's book once and deep-copies it for the ten
+runs that rest an order in it, which is the same book to the order, and the first thing the report
+does is rebuild section 11's clean cell that way and check it against the saved file; it is
+identical. Three things were seen while timing the warm-up on one seed and are reported rather
+than predicted: with every cancel a re-post the warm book at 0.45 holds about 1,500 live orders
+instead of three, with a one-tick spread; at 0.15 it holds about 3,000 instead of 650; and at a
+re-post share of 0.5 the book at 0.45 still empties.
+
+Seven predictions were written before the grid ran and `replace_verdicts()` scores them. Four
+failed, two of them by the width of a bound, and the one that failed outright is the finding.
+
+| cancel share, focus, re-post share | warm spread | live orders | touch depth / orders at it | trades / event | 20,000+ melt | 5,000-20,000 held / melt | traded : cancelled |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0.15, 0.3, stale list (s.10) | 2.01 ticks | 2,235 | — | 0.69 | 19.7% | 55% / 65% | 3.19 |
+| 0.15, 0.3, none (s.11)       | 2.40 |   652 | —            | 0.67 | 23.8% | 40% / 64% | 1.78 |
+| 0.15, 0.3, every cancel      | 1.74 | 2,915 | 4,344 / 83   | 0.70 | 15.3% | 74% / 72% | 4.51 |
+| 0.30, 0.3, none              | 4.38 |     9 |    89 / 1.8  | 0.36 | 40.2% |  3% / 72% | 0.73 |
+| 0.30, 0.3, every cancel      | 1.34 | 2,188 | 1,769 / 35   | 0.59 | 32.2% | 74% / 75% | 1.72 |
+| 0.45, 0.3, stale list (s.11) | 4.62 |     3 | —            | 0.18 | 76.7% | 48% / 100% | 0.33 |
+| 0.45, 0.3, none              | 4.48 |     2 |    46 / 0.9  | 0.13 | 73.9% | 25% / 100% | 0.31 |
+| 0.45, 0.3, half              | 3.77 |     8 |    83 / 1.9  | 0.29 | 48.5% |  0% / 23% | 0.07 |
+| 0.45, 0.3, every cancel      | 1.09 | 1,588 | 2,040 / 39   | 0.47 | 47.4% | 64% / 69% | 0.85 |
+
+1,000 events to fill; every row but the first and sixth is on a clean list. "Touch depth" is the
+mean of the two best levels' shares at the end of the warm-up and "orders at it" how many live
+orders made them up, both sides together. The ratio is section 10's, from 5,000 shares back. The
+0.45 rows without re-posts are thin: most seeds end the warm-up with one side of the book empty,
+so there is no touch to join, and the cell with none has eight pairs in the 5,000-20,000 bucket
+against 61 with every cancel a re-post. The 20,000+ row fills 25% of the time in that cell and
+never in any other.
+
+### The book keeps its depth, and the rate that inverted the empty market does not invert the deep one
+
+With every cancel a re-post the warm book at 0.45 holds 1,588 orders, 2,040 shares at the touch
+across 39 of them, a 1.1-tick spread, and 0.45 live cancels per event — the busy touch with depth
+behind it that section 10 meant and section 11 could not build. The trade-to-cancel ratio from
+5,000 shares back in that book is 0.85, inverted and barely, against 0.31 in the empty one; at
+0.30 it is 1.72, back over one, against 0.73 in the empty one (prediction 2 held on both of those
+and failed on its bounds: 0.85 is over the 0.8 it allowed, and the half-share cell is at 0.07 for
+a reason that gets its own paragraph). At 0.15 it is 4.51, over section 10's 3.19 on the stale
+list, where the prediction had it between 1.78 and 3.19 (prediction 1 failed). The mechanism is
+the one section 11 named, run the other way. The ratio is set by the queue's share of the cancels
+that reach the touch, and that share is the 300 padded orders against everything else the focus
+can land on. In section 11's 0.45 book there was nothing else, so the queue took every cancel. Here
+the touch holds 39 to 83 orders that are not ours, and the levels just behind it, which the
+re-posts have made the thickest in the book, hold hundreds more at a weight of 0.3 each; the queue's share
+is near a half, where section 10's stale book gave it seven tenths, and 3.19 × 0.7 / 0.5 is 4.5.
+The rate still does what section 11 said it does — three times the cancels, and prints that fall
+from 0.70 per event to 0.47 — but the book no longer thins underneath it, and 0.45 is where the
+two meet. The trades-per-event column needs a word: at 0.45 with re-posts it is 0.47 against a
+market-order share of 0.16, because a market order that hits a touch made of 39 small orders prints
+against several of them, so "trades" there are prints and the market orders are a third of them.
+
+The 20,000+ row's melt at 0.45 fell from 74% with no re-posts to 47% with every cancel one, and
+the prediction said 50-70% (prediction 3 failed by three points, in the direction it gave). A pad
+that is cancelled from our level in a one-tick market comes back at our price behind us, where it
+goes on taking cancels that used to land on pads still ahead, and the deep book takes its share
+too; the queue ahead decays instead of draining, and 30,000 shares is a long way to decay in 1,000
+events. The melting side's fill rate in that row went from 25% to zero and the held fill rate from
+5,000-20,000 back from 25% to 64% (prediction 4 held): with a one-tick spread there is no room for
+an improver, the queue is the touch for the whole horizon, and the market sells reach it.
+
+### A re-post into a wide spread is an improver
+
+The half-share cell at 0.45 is the one the predictions did not see coming. Half the live cancels
+are removals, which on a clean list is 0.22 removals per event against 0.31 passive arrivals, and
+the book empties the way it did with no re-posts at all: eight live orders, a 3.8-tick spread. The
+other half are re-posts into that spread, and a re-post from the touch into a wide spread is not a
+re-post behind us — it is an order one tick in front of us at a better price. Every other cancel
+at our level makes an improver, the market sells hit the improver first, and the held fill rate
+from 5,000-20,000 back goes from 25% to zero while the traded share of the queue ahead goes to
+0.7% and the ratio to 0.07. So the same message is two different things to the order behind it:
+in a one-tick book a cancel-replace loses its place and the queue in front of us shortens; in a
+wide book it steps in front of us and the queue in front of us lengthens by one at a better price.
+Which one it is depends on the spread, not on the message, and the held column at 0.30 with no
+re-posts (3% from 5,000-20,000 back, in a 4.4-tick spread) is the same thing done by the flow's
+own improvers. Section 11 read its non-monotone held column as the improvers racing the market
+orders; this cell is that race with the improvers made to order.
+
+### The stylized facts, and the hump that came back bigger
+
+| | none | half | every cancel |
+|---|---:|---:|---:|
+| trades (prints) | 34,615 | 35,086 | 35,248 |
+| spread, mean | 0.0211 | 0.0195 | 0.0188 |
+| share of time at one tick | 35.2% | 38.8% | 40.9% |
+| depth at the touch (mean of both sides) | 566 | 1,067 | 5,320 |
+| largest level in the top eight | 3,258 (5th) | 71,371 (3rd) | 139,790 (3rd) |
+| impact exponent | 0.944 | 0.930 | 0.933 |
+| Hurst exponent | 0.339 | 0.322 | 0.311 |
+| live orders at the end | 319 | 3,646 | 7,152 |
+
+50,000 events, seed 7, uniform cancels, clean list, as in sections 1-4 and section 11's table.
+Prediction 5 failed on one clause of four: the spread narrowed (0.0211 to 0.0188, under the 0.0198
+it asked for) but its time at one tick went 35% to 41%, not past 45%; the impact exponent moved
+0.011 and H 0.028, inside the 0.05 each was allowed, and both are still under their lines. The
+touch is replenished from behind as well as by new arrivals now, and that is worth six points of
+time at the floor, not ten. Prediction 6 held: with nothing leaving the book but by trading, the
+largest level in the top eight is 139,790 shares, a third bigger than the 102,217 on the stale
+list, three ticks out instead of five, and the book holds 7,152 orders. Section 2 called the hump's
+magnitude an artifact of agents who never reprice, and section 11 said the mechanism was the
+stale list instead. This table settles it: these agents reprice, toward the touch, on every
+cancel, and they build the biggest hump in the notes. The hump is made by orders that are never
+removed, and whether they move is beside the point. H went down, not up, across every seed (0.38,
+0.37, 0.33, 0.47, 0.34 to 0.37, 0.30, 0.31, 0.35, 0.30 at 8,000 events): a touch five thousand
+shares deep takes more market orders to move, and when it moves there is a level behind it that
+is thicker still.
+
+### Sections 9 and 10, clean
+
+| | spread | live orders | 20,000+ melt | 5,000-20,000 held / melt | traded : cancelled |
+|---|---:|---:|---:|---:|---:|
+| uniform, stale list (s.9)  | 1.97 ticks | 2,161 |  4.9% | 60% / 61% | 24.3 |
+| uniform, clean             | 2.09       |   268 | 16.1% | 54% / 65% |  4.67 |
+| focus 0.3, stale list (s.10) | 2.01     | 2,235 | 19.7% | 55% / 65% |  3.19 |
+| focus 0.3, clean (s.11)    | 2.40       |   652 | 23.8% | 40% / 64% |  1.78 |
+
+Prediction 7 held, for the wrong reason. The ratio under uniform cancels fell from 24.3 to 4.67
+(2 to 6 allowed) and the 20,000+ melt rose from 4.9% to 16.1% (10 to 20%). The arithmetic behind
+it took the clean book to be section 11's 652 orders and the queue's share of a uniform draw to
+rise 2.6 times; the clean book under uniform cancels is 268 orders, because a uniform stream
+removes the deep orders a focused one leaves alone, and the queue's share rose five times. The
+live cancels per event tripled as the arithmetic said, and the two factors together are fifteen,
+not eight; the ratio landed inside the range because the range was wide. What the table says is
+plainer than the arithmetic: on a clean list the uniform ratio is 4.7 and the focused one 1.8, so
+section 9's twenty-four to one was mostly the stale list, and section 10's "the placement takes
+it from twenty-four to three" was mostly the stale list too. Clean, the placement takes it from
+4.7 to 1.8, which is the same direction at a third of the size. Section 8's break-even queue and
+markout sign were not rerun; the held column here is section 8's measurement, and it moved six
+points under uniform cancels and fifteen under the focus.
+
+### What this does not model
+
+- **A re-post is always one tick, always toward the touch, always the whole remaining size.** A
+  real cancel-replace can go either way, by any amount, and is often a size change at the same
+  price. The one-tick walk is the smallest model that lets liquidity move instead of vanish, and
+  the hump it builds says it is not small enough: with every cancel a re-post nothing ever leaves
+  the book but by trading, and a share of re-posts that walk *away* from the touch, or are
+  removals, is the dial between this table and section 11's.
+- **The half-share cell is one point on that dial, and it is the worst point.** Removals thin
+  the book and re-posts into the spread it leaves step in front of the queue. A sweep of the
+  share at a rate the book survives, say 0.15 and 0.30, would separate the two effects; this
+  section only has them together.
+- **Re-posts are free and instant.** A real one is a cancel and a new order, two messages with a
+  gateway between them, and section 6's latency sits in that gap. The order under study is still
+  protected from the cancel stream, so it never re-posts, and whether it should — give up the
+  queue to improve — is section 8's join-or-improve question with the melt and the re-posts both
+  on, which has not been run.
+- **The uniform-cancel facts table and the focused grid are different cancel streams.** The hump
+  in the facts table is built by uniform re-posts at 0.15; the grid's books are built by focused
+  ones. The two are each the convention of the sections they rerun, and neither is the other.
+
 ## What isn't modeled
 
 - One symbol, one venue. No routing, no NBBO, no Reg NMS.
@@ -1004,7 +1178,9 @@ the flow to use from here on, and the table above is what changes when you do.
   the touch twenty-four times slower than trading does. Section 10 points the cancels at the touch and the ratio falls to
   three; section 11 turns the cancel rate up and it inverts at 0.30 — by which point the rate
   has thinned the book to a third, and by 0.45 to nothing, so the inversion is of an empty
-  market. Section 11 also finds the depth hump was mostly the stale cancel list.
+  market. Section 11 also finds the depth hump was mostly the stale cancel list. Section 12 lets
+  a cancel be a re-post a tick nearer the touch, and the book keeps its depth at 0.45 with the
+  ratio at 0.85; the rate that inverted the empty market does not invert the deep one at 0.30.
 - Agents have no memory, no inventory, and no information — which is exactly what makes it a
   valid null model, exactly what makes the depth magnitudes wrong, and, per section 8, exactly
   why adverse selection comes out with the wrong sign here.

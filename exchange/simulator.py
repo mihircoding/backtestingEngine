@@ -67,10 +67,32 @@ def event_mix(p_cancel: float | None = None) -> tuple[float, float, float]:
     return P_LIMIT * scale, P_MARKET * scale, p_cancel
 
 
+def replace_price(book: LimitOrderBook, order) -> float:
+    """Where a cancelled order is re-posted: one tick toward the touch.
+
+    A buy at 99.97 comes back at 99.98. The re-post never crosses the spread
+    - a buy already one tick under the best ask comes back at its own price,
+    behind everyone who was queued there, which is what a cancel-replace at
+    the touch costs in a one-tick market: the price is the same and the
+    place in line is gone.
+    """
+    if order.side is Side.BUY:
+        target = to_tick(order.price + TICK)
+        ask = book.best_ask()
+        if ask is not None and target >= ask:
+            target = to_tick(ask - TICK)
+    else:
+        target = to_tick(order.price - TICK)
+        bid = book.best_bid()
+        if bid is not None and target <= bid:
+            target = to_tick(bid + TICK)
+    return target
+
+
 def simulate(book: LimitOrderBook, n_events: int = 5000, seed: int = 0,
              hook=None, protected_ids=(), cancel_focus: float = 1.0,
              max_tries: int = 200, p_cancel: float | None = None,
-             clean_stale: bool = False) -> dict:
+             clean_stale: bool = False, p_replace: float = 0.0) -> dict:
     """Push random events through the book and record what happens.
 
     Returns {'mids', 'spreads', 'n_trades', 'volume', 'impacts'} where `impacts`
@@ -130,13 +152,31 @@ def simulate(book: LimitOrderBook, n_events: int = 5000, seed: int = 0,
     random stream event for event; only the pool a cancel draws from
     differs. Section 11 measures what the stylized facts do under it.
 
+    p_replace is the share of live cancels that are re-posts rather than
+    removals. A real cancel is mostly a quote being moved, and section 11
+    found that without that this flow can have a busy touch or a deep book
+    but not both: every cancel takes an order out for good. With p_replace
+    above zero, a cancelled order comes straight back one tick nearer the
+    touch (replace_price()) with its remaining size, at the back of that
+    level's queue, never crossing the spread. It is a new order to the book
+    and to the cancel pool, so it can be moved again later. The draw that
+    decides whether a cancel is a re-post comes from its own generator, as
+    the focus's retries do, so the main stream is consumed identically and
+    a run with and one without replacement see the same events in the same
+    order. At 0.0, the default, nothing is re-posted and sections 1-11
+    reproduce. Section 12 measures what the re-posts do.
+
     The result also counts cancel_events and live_cancels, the latter being
-    the cancels that reached an order still in the book.
+    the cancels that reached an order still in the book, and replaced, the
+    live cancels that were re-posted.
     """
     rng = np.random.default_rng(seed)
     p_limit, p_market, _ = event_mix(p_cancel)
     p_market_cum = p_limit + p_market
     picker = np.random.default_rng(seed + 104_729) if cancel_focus < 1.0 else None
+    if not 0.0 <= p_replace <= 1.0:
+        raise ValueError(f"p_replace must be in [0, 1], got {p_replace}")
+    replacer = np.random.default_rng(seed + 1_299_709) if p_replace > 0.0 else None
     protected = set(protected_ids)
 
     mids: list[float] = []
@@ -153,6 +193,7 @@ def simulate(book: LimitOrderBook, n_events: int = 5000, seed: int = 0,
     last_mid = book.mid_price() or 100.0
     cancel_events = 0
     live_cancels = 0
+    replaced = 0
 
     def drop(idx: int) -> None:
         """Swap-remove live_ids[idx], keeping the slot map in step."""
@@ -222,9 +263,21 @@ def simulate(book: LimitOrderBook, n_events: int = 5000, seed: int = 0,
                 # Stale ids are left in the list on purpose: cancel() returning
                 # False for an already-filled order is exactly what a real
                 # gateway sees when a cancel races a fill.
+                gone = book._by_id.get(live_ids[idx])
                 if book.cancel(live_ids[idx]):
                     live_cancels += 1
                 drop(idx)
+                if gone is not None and replacer is not None \
+                        and replacer.random() < p_replace:
+                    # the same shares, one tick nearer the touch, at the
+                    # back of the line; it rests, so it prints nothing
+                    new_id, _ = book.add_limit_order(
+                        gone.side, replace_price(book, gone), gone.quantity,
+                        participant_id=gone.participant_id)
+                    replaced += 1
+                    if clean_stale:
+                        slot[new_id] = len(live_ids)
+                    live_ids.append(new_id)
 
         if clean_stale:
             for t in trades:
@@ -246,7 +299,8 @@ def simulate(book: LimitOrderBook, n_events: int = 5000, seed: int = 0,
 
     return {"mids": mids, "spreads": spreads, "n_trades": n_trades,
             "volume": volume, "impacts": impacts,
-            "cancel_events": cancel_events, "live_cancels": live_cancels}
+            "cancel_events": cancel_events, "live_cancels": live_cancels,
+            "replaced": replaced}
 
 
 def impact_exponent(impacts: list[tuple[int, float]],
