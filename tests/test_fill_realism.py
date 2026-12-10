@@ -763,7 +763,7 @@ def test_a_section_run_refuses_a_different_tape_but_not_a_rerounded_one():
 def test_a_section_that_prints_beside_an_earlier_one_says_so_when_it_is_missing(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 21))
+    assert list(sections) == list(range(1, 22))
     # section 9 prints against section 8's rows; with nothing on disk it has to stop
     with pytest.raises(SystemExit, match="section 8"):
         sections[9]({})
@@ -1215,7 +1215,7 @@ def test_the_comparison_reads_each_schedule_against_two_and_twenty_and_scores_th
 def test_section_15_walks_every_cell_at_every_schedule_and_needs_the_yearly_curve(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 21))
+    assert list(sections) == list(range(1, 22))
     with pytest.raises(SystemExit, match="section 11"):
         sections[15]({"bars": 2520})
     stale = {"capacity_surface": [{"aum": 1e9, "participation": 0.1, "final": 1.1e9,
@@ -1851,3 +1851,192 @@ def test_section_20_runs_both_sweeps_and_scores_the_predictions(capsys):
                                                                    "0-and-30, terminal", "0-and-30, interim"}
     assert "20. WHICH SCHEDULE TO SIGN" in out
     assert "treasury 4%" in out
+
+
+# ---------- 21. the other two clauses under the clawback at two-and-twenty, and the escrow on the decade's rates ----------
+
+import json
+import os
+
+from fill_realism import (ESCROW_PATH_ARMS, FED_FUNDS_BY_YEAR, SIGNING_CLAUSES, clause_signing_sweep,
+                          clause_signing_verdicts)
+
+
+def test_a_treasury_escrow_can_earn_a_different_rate_each_year_and_a_flat_table_is_the_flat_rate():
+    # +40%, -5%, +10% on $1bn, terminal test. The first year's charge waits
+    # through a 1% year and a 5% year; the third year's waits none. A table
+    # with the same number in every year is the float, to the dollar, and
+    # a year the table does not name is an error, not a zero
+    col = _column([400e6, -50e6, 100e6], knee=1e9)
+    path = {"2015": 0.03, "2016": 0.01, "2017": 0.05}
+    bond = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, clawback=True, escrow="treasury", escrow_rate=path)
+    charges = [y["incentive"] for y in bond["schedule"]]
+    assert charges[0] > 0 and charges[1] == 0.0 and charges[2] > 0
+    assert bond["escrow_value"] == pytest.approx(charges[0] * 1.01 * 1.05 + charges[2])
+    flat = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, clawback=True, escrow="treasury", escrow_rate=0.04)
+    table = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, clawback=True, escrow="treasury",
+                      escrow_rate={"2015": 0.04, "2016": 0.04, "2017": 0.04})
+    assert {k: v for k, v in table.items() if k != "schedule"} == {k: v for k, v in flat.items() if k != "schedule"}
+    with pytest.raises(ValueError, match="2017"):
+        fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, clawback=True, escrow="treasury",
+                  escrow_rate={"2015": 0.04, "2016": 0.04})
+    # the manager still keeps 30% of the growth and the investor the rest
+    cash = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, clawback=True)
+    growth = bond["escrow_value"] - bond["incentive_paid"]
+    assert bond["incentive"] == pytest.approx(cash["incentive"] + 0.3 * growth)
+
+
+def test_the_fed_funds_table_is_the_backtest_decade_and_matches_the_series_it_was_read_from():
+    assert sorted(FED_FUNDS_BY_YEAR) == [str(y) for y in range(2015, 2025)]
+    assert all(0.0 < r < 0.06 for r in FED_FUNDS_BY_YEAR.values())
+    # the decade's two ends: the zero-rate year and the two 5% years
+    assert FED_FUNDS_BY_YEAR["2021"] < 0.001
+    assert FED_FUNDS_BY_YEAR["2023"] > 0.05 and FED_FUNDS_BY_YEAR["2024"] > 0.05
+    assert 0.017 < np.mean(list(FED_FUNDS_BY_YEAR.values())) < 0.019
+    csv = os.path.join(os.path.dirname(__file__), "..", "results", "fed_funds.csv")
+    if not os.path.exists(csv):
+        pytest.skip("results/fed_funds.csv is not in the tree; the table is what the repo runs on")
+    monthly = pd.read_csv(csv, parse_dates=["observation_date"])
+    years = monthly["observation_date"].dt.year
+    means = monthly[(years >= 2015) & (years <= 2024)].groupby(years)["fed_funds"].mean()
+    assert all(means.groupby(level=0).size() == 1)
+    for y, r in FED_FUNDS_BY_YEAR.items():
+        assert r == pytest.approx(means.loc[int(y)], abs=5e-6)
+
+
+def test_the_compounding_hurdles_first_charge_is_the_lifetime_cap_so_the_interim_test_returns_none_of_it():
+    # -10% then three years of +15% on $1bn, 5% hurdle, interim test. The
+    # compounding line is the capital at 1.05 a year until the first
+    # charge, and so is the lifetime line, so the first charge is 30% of
+    # the NAV over that line and the cap is the same number: nothing comes
+    # back. The yearly hurdle's first charge in the same December is 30%
+    # of the NAV over the mark plus one 5%, and the test returns the
+    # difference (section 19)
+    col = _column([-100e6, 150e6, 150e6, 150e6], aums=(1e9,), knee=1e9)
+    for mgmt, perf in ((0.0, 0.3), (0.02, 0.2)):
+        comp = fund_walk(col, 1e9, None, mgmt, perf, hurdle=0.05, clawback="interim", cumulative=True)
+        first = next(y for y in comp["schedule"] if y["incentive"] > 0)
+        before = comp["schedule"][comp["schedule"].index(first) - 1]
+        # to floating point: the two lines are the same product of the same
+        # factors, and the walk keeps them as two numbers
+        assert first["clawback"] < 1e-6 * first["incentive"]
+        assert first["lifetime_line"] == pytest.approx(before["lifetime_line"] * 1.05)
+        assert first["incentive"] == pytest.approx(perf * (first["nav"] + first["incentive"] - first["lifetime_line"]))
+        yearly = fund_walk(col, 1e9, None, mgmt, perf, hurdle=0.05, clawback="interim")
+        theirs = next(y for y in yearly["schedule"] if y["incentive"] > 0)
+        assert theirs["year"] <= first["year"] and theirs["clawback"] > 0
+    cells = clause_signing_sweep(col, [], hurdles=(0.05,))
+    mine = [c for c in cells if c["clause"] == "cumulative" and c["arm"].endswith("interim")]
+    # the 2% puts the first charge a year later at two-and-twenty; neither
+    # comes back
+    assert len(mine) == 2 and all(c["first_charge_year"] in ("2017", "2018") for c in mine)
+    assert not any(c["first_charge_returned_in_its_year"] for c in mine)
+    theirs = [c for c in cells if c["clause"] == "catch_up 100%" and c["arm"].endswith("interim")]
+    assert all(c["first_charge_returned_in_its_year"] for c in theirs)
+
+
+def test_the_catch_ups_lifetime_test_finishes_a_quarter_of_the_hurdle_dollars_over_the_line():
+    # at two-and-twenty the lifetime catch-up takes everything over the
+    # line until that is 0.2 / 0.8 of the hurdle dollars. Five years of
+    # +30% on a 2% hurdle end far past that: every charged year finished
+    # its own catch-up, the charges are the plain fifth of the decade's
+    # profit and the terminal test returns nothing. Nine up years and one
+    # loss at 8% end over the line and under the finish: the manager keeps
+    # everything over the line and the investor is paid the line exactly
+    far = _column([300e6] * 5, aums=(1e9,), knee=1e9)
+    w = fund_walk(far, 1e9, None, 0.02, 0.2, hurdle=0.02, clawback="terminal", form="catch_up")
+    line = w["schedule"][-1]["lifetime_line"]
+    assert w["final_nav"] + w["incentive"] - line > 0.25 * (line - 1e9)
+    assert w["clawback"] == 0.0
+    assert w["incentive"] == pytest.approx(0.2 * (w["final_nav"] + w["incentive"] - 1e9))
+    near = _column([190e6] * 3 + [-200e6] + [190e6] * 6, aums=(1e9,), knee=1e9)
+    w = fund_walk(near, 1e9, None, 0.02, 0.2, hurdle=0.08, clawback="terminal", form="catch_up")
+    line = w["schedule"][-1]["lifetime_line"]
+    over = w["final_nav"] + w["incentive"] - line
+    assert 0.0 < over < 0.25 * (line - 1e9)
+    assert w["clawback"] > 0 and w["incentive"] == pytest.approx(over)
+    assert w["final_nav"] == pytest.approx(line)
+    cells = clause_signing_sweep(near, [], hurdles=(0.08,))
+    c = next(c for c in cells if c["clause"] == "catch_up 100%" and c["arm"] == "2-and-20, terminal")
+    assert c["over_the_line"] == pytest.approx(over)
+    assert c["lifetime_catch_up_finish"] == pytest.approx(0.25 * (line - 1e9))
+    assert c["lifetime_cap"] == pytest.approx(over)
+
+
+def test_an_unfinished_lifetime_catch_up_pays_the_investor_the_line_under_either_schedule():
+    # the same ten years at zero-and-thirty and at two-and-twenty, on a
+    # fund under the knee so the two schedules trade different books and
+    # gross different dollars, both ending over the 8% line and under
+    # their catch-up's finish. The manager takes everything over the line
+    # under either document, so the investor's net is the line less the
+    # capital under both, to the dollar, while the grosses and the takes
+    # differ by $90m: a tie no g* can call
+    col = _column([360e6] * 3 + [-720e6] + [360e6] * 6, aums=(1e9, 2e9), knee=2e9)
+    walks = {s: fund_walk(col, 1e9, 2e9, *s, hurdle=0.08, clawback="terminal", form="catch_up")
+             for s in ((0.0, 0.3), (0.02, 0.2))}
+    line = walks[(0.0, 0.3)]["schedule"][-1]["lifetime_line"]
+    for (mgmt, perf), w in walks.items():
+        assert 0.0 < w["final_nav"] + w["incentive"] - line < perf / (1.0 - perf) * (line - 1e9)
+        assert w["final_nav"] == pytest.approx(line)
+    assert walks[(0.0, 0.3)]["investor_net"] == pytest.approx(walks[(0.02, 0.2)]["investor_net"])
+    assert walks[(0.0, 0.3)]["gross_pl"] > walks[(0.02, 0.2)]["gross_pl"] + 50e6
+    assert walks[(0.0, 0.3)]["manager_take"] > walks[(0.02, 0.2)]["manager_take"] + 50e6
+    cells = clause_signing_sweep(col, [{"participation": 0.1, "knee_aum": 2e9}], hurdles=(0.08,))
+    these = [c for c in cells if c["clause"] == "catch_up 100%"]
+    same = [c for c in signing_comparison(these, "0-and-30, terminal")
+            if c["arm"] == "2-and-20, terminal" and c["aum"] == 1e9]
+    assert len(same) == 1 and abs(same[0]["investor_net_over_base"]) < 1e-3
+    assert same[0]["take_over_base"] < -50e6
+
+
+def test_the_clause_sweep_runs_section_20s_arms_under_each_clause_and_its_plain_arm_is_section_20s():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    cells = clause_signing_sweep(col, [], hurdles=(0.02, 0.05))
+    assert len(cells) == len(SIGNING_CLAUSES) * len(SIGNING_ARMS) * 2 * len(col)
+    assert {c["clause"] for c in cells} == set(SIGNING_CLAUSES)
+    # the plain arm is section 20's plain arm, field for field
+    old = {(c["hurdle"], c["aum"]): c for c in signing_sweep(col, [], hurdles=(0.02, 0.05))
+           if c["arm"] == "0-and-30, plain"}
+    for c in cells:
+        if c["arm"] == "0-and-30, plain":
+            mine = {k: v for k, v in c.items() if k in old[(c["hurdle"], c["aum"])]}
+            assert mine == old[(c["hurdle"], c["aum"])]
+    # and section 20's own cells did not move: the hard cap is still
+    # perf of the final NAV plus the carry over the line
+    for c in signing_sweep(col, [], hurdles=(0.05,)):
+        life = c["lifetime_line"] / c["aum"]
+        assert c["lifetime_cap"] == pytest.approx(c["perf"] * max(c["final_nav"] + c["incentive"] - c["aum"] * life, 0.0))
+    # the catch-up's cap is everything over the line until the finish
+    for c in cells:
+        if c["clause"] == "catch_up 100%" and c["clawback_clause"] == "terminal" and 0 < c["over_the_line"] < c["lifetime_catch_up_finish"]:
+            assert c["lifetime_cap"] == pytest.approx(c["over_the_line"])
+    path = escrow_sweep(col, [], hurdles=(0.02, 0.05), arms=ESCROW_PATH_ARMS)
+    assert len(path) == 2 * len(col) and all(c["escrow_rate"] == FED_FUNDS_BY_YEAR for c in path)
+    flat = escrow_sweep(col, [], hurdles=(0.02, 0.05))
+    plain = [{**c, "clause": "cumulative"} for c in signing_comparison(
+        [c for c in cells if c["clause"] == "cumulative"], "0-and-30, plain")]
+    v = clause_signing_verdicts(cells, plain, [], path, flat)
+    assert set(v["kept_bn"]) == set(SIGNING_CLAUSES)
+    assert v["path_between_the_flat_rows"] + v["path_over_the_4pct_row"] <= v["path_charged_cells"]
+    assert len(v["predictions"]) == 7 and all(set(p) == {"prediction", "held", "measured"} for p in v["predictions"])
+
+
+def test_section_21_needs_section_20s_escrow_and_adds_keys_only(capsys):
+    prices, opens, volumes = _tape()
+    sections = _sections(prices, opens, volumes, quick=True)
+    col = _column([-100e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6])
+    with pytest.raises(SystemExit, match="section 20"):
+        sections[21]({"capacity_surface": col, "surface_knees": [], "bars": 2520})
+    have = {"capacity_surface": col, "surface_knees": [], "bars": 2520}
+    have.update(sections[20](have))
+    before = json.dumps(have, sort_keys=True, default=float)
+    added = sections[21](have)
+    out = capsys.readouterr().out
+    assert set(added) == {"signing_clauses", "clause_signing_sweep", "clause_signing_comparison",
+                          "fed_funds_by_year", "escrow_path_sweep", "clause_signing_verdicts"}
+    assert json.dumps(have, sort_keys=True, default=float) == before
+    assert len(added["clause_signing_sweep"]) == 3 * len(SIGNING_CLAUSES) * len(SIGNING_ARMS) * len(col)
+    assert len(added["clause_signing_comparison"]) == len(SIGNING_CLAUSES) * 2 * 3 * 3 * len(col)
+    assert len(added["escrow_path_sweep"]) == 3 * len(col)
+    assert "21. THE COMPOUNDING HURDLE" in out
+    assert "Predictions:" in out and ("held" in out or "FAILED" in out)

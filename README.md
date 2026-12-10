@@ -198,18 +198,37 @@ where the hurdle alone managed none, and not enough against a
 zero-and-thirty with the same clause, anywhere, because the bigger
 incentive fee gets the bigger rebate. The treasury escrow moves the take
 by 30% of what it earns and nothing else, a third of the fund's growth at
-2% and two thirds at 4%.
+2% and two thirds at 4%. The eighteenth runs the other two clauses —
+the compounding hurdle and the catch-up — under the clawback at
+two-and-twenty, and puts the escrow on the decade's own rates. The
+compounding hurdle needs no clawback to do what the yearly one needed
+one for: it exempts every missed year whole, so alone it beats plain
+zero-and-thirty on the net in 19 and 22 cells, and its charges are never
+refunded in their own year, because after the first charge its line sits
+above the lifetime one. The catch-up with a clawback is a different
+animal: short of its finish, a quarter of the hurdle dollars over the
+line, it pays the investor exactly the hurdle under either schedule and
+settles the rest among the manager's dollars — two documents tie on the
+net to the dollar, and the 2% only changes which manager gets the slice.
+Two-and-nothing at 8% survives every clause and both tests, because it
+was never a property of the clause; it is a line at 116% of the capital
+read on a NAV that has paid 2% for ten years. And the decade's rates
+were not 1.78% spread flat but nothing until 2022 and 5% after, so an
+escrow that waited through it is paid for the last three years whenever
+it went in: between the flat 2% and 4% rows in 112 cells of 112, nearer
+the 4%.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-452 tests.
+467 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 452 passed
+python -m pytest -q                 # 467 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
 python fill_realism.py --section 12   # re-run one section, keep the rest
+python fill_realism.py --section 21   # the clauses under the clawback at two-and-twenty
 
 # the strategy side
 python run_backtest.py              # synthetic + SPY, writes engine_backtest.png
