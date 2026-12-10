@@ -219,11 +219,11 @@ it went in: between the flat 2% and 4% rows in 112 cells of 112, nearer
 the 4%.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-467 tests.
+473 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 467 passed
+python -m pytest -q                 # 473 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
@@ -246,6 +246,7 @@ python melt_study.py                # and what holding the queue still was hidin
 python focus_study.py               # and whether it melts once the cancels know where the touch is
 python cancel_rate_study.py --part facts   # turn the cancel rate up; and the stylized facts on a clean cancel list
 python cancel_replace_study.py --part report   # let a cancel be a re-post, and keep the book at a busy touch
+python replace_share_study.py --part report    # sweep the re-post share where the book survives
 python latency_study.py             # what a 15us disadvantage costs a market maker
 python auction_study.py             # the opening auction, where the rules differ
 ```
@@ -324,6 +325,13 @@ it: 1,600 live orders, a one-tick spread, and a trade-to-cancel ratio of
 market does not invert the deep one, and a re-post into a wide spread turns
 out to be an improver - it steps in front of the queue rather than behind it,
 which is the one case that zeroes the fill rate.
+Section 13 sweeps that re-post share at rates the book survives, and the two
+effects section 12 had together come apart: the held fill rate rises with the
+share at both rates, because the re-posts close the spread, while the
+trade-to-cancel ratio at a cancel share of 0.30 dips at the half share to
+0.35 against 0.73 with no re-posts, in a book that holds 254 orders. The dip
+is the queue's own pads being cancelled and coming back one tick in front of
+it, and it never needed the book empty.
 
 ### The event-driven backtester
 

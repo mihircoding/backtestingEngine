@@ -1074,7 +1074,10 @@ from 5,000-20,000 back goes from 25% to zero while the traded share of the queue
 0.7% and the ratio to 0.07. So the same message is two different things to the order behind it:
 in a one-tick book a cancel-replace loses its place and the queue in front of us shortens; in a
 wide book it steps in front of us and the queue in front of us lengthens by one at a better price.
-Which one it is depends on the spread, not on the message, and the held column at 0.30 with no
+~~Which one it is depends on the spread, not on the message~~ (section 13: on the spread and on
+how many of the re-posts are the queue's own pads — at 0.30 a 1.7-tick spread with 0.39 re-posts
+per trade leaves the ratio under the no-re-post cell, and at 0.15 a 2.1-tick spread with 0.05
+leaves it over), and the held column at 0.30 with no
 re-posts (3% from 5,000-20,000 back, in a 4.4-tick spread) is the same thing done by the flow's
 own improvers. Section 11 read its non-monotone held column as the improvers racing the market
 orders; this cell is that race with the improvers made to order.
@@ -1152,6 +1155,154 @@ points under uniform cancels and fifteen under the focus.
   in the facts table is built by uniform re-posts at 0.15; the grid's books are built by focused
   ones. The two are each the convention of the sections they rerun, and neither is the other.
 
+## 13. Sweep the re-post share where the book survives, and find the dip never needed an empty book
+
+Section 12 had one cell between none and all. At a cancel share of 0.45 with half the cancels
+re-posting, the held fill rate from 5,000-20,000 back was zero — under the 25% with no re-posts
+and the 64% with all of them — and the reading was that two things happen at once there: the
+removals keep the book empty and the spread wide, and every re-post then lands inside that
+spread, one tick in front of the queue, where the next market sell hits it first. Its last words
+were that a sweep of the share at a rate the book survives would separate the two, and that it
+only had them together. This is that sweep. `replace_share_study.py` runs section 10's short
+table — five pads, 45 seeds, 1,000 events, held against melting, focus 0.3, clean list — at
+cancel shares of 0.15 and 0.30 with re-post shares of 0.25, 0.50 and 0.75. The end points, none
+and all, are section 12's saved cells, read from its file and not rerun; the test file checks
+the two files agree on them to the digit. There is no new library code: `simulate()` had the
+dial, and what is new is one number beside each cell that section 12's table did not have,
+re-posts per trade — live cancels per event times the re-post share, over prints per event —
+which is how many improvers the queue has to outlive for every market order that reaches it.
+One thing was seen while timing the cells and is reported rather than predicted: at 0.15 with a
+half share the warm book holds about 1,700 live orders on two seeds, between the 650 of none and
+the 2,900 of all.
+
+Five predictions were written before the grid ran and `share_verdicts()` scores them. All five
+failed. Two failed by the width of a bound, one on a cell that 45 seeds cannot tell from noise,
+and the other two are the finding: the held fill rate rises with the share at both rates, and
+the trade-to-cancel ratio at 0.30 dips at the half share, under the cell with no re-posts at
+all, in a book that holds 254 orders.
+
+| cancel share, re-post share | warm spread | live orders | touch depth / orders at it | trades / event | re-posts / trade | 20,000+ melt | 5,000-20,000 melt | 5,000-20,000 held / melt | traded : cancelled |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.15, none (s.11) | 2.40 ticks |   652 | —          | 0.67 | —    | 23.8% | 30.3% | 40% / 64% | 1.78 |
+| 0.15, 0.25        | 2.13       | 1,101 |   892 / 16 | 0.68 | 0.05 | 23.1% | 28.8% | 52% / 63% | 2.07 |
+| 0.15, 0.50        | 1.95       | 1,665 | 1,508 / 29 | 0.69 | 0.11 | 20.3% | 23.2% | 65% / 70% | 2.81 |
+| 0.15, 0.75        | 1.83       | 2,275 | 2,773 / 51 | 0.70 | 0.16 | 17.6% | 18.4% | 55% / 56% | 2.96 |
+| 0.15, all (s.12)  | 1.74       | 2,915 | 4,344 / 83 | 0.70 | 0.21 | 15.3% | 14.7% | 74% / 72% | 4.51 |
+| 0.30, none (s.12) | 4.38       |     9 |    89 / 1.8 | 0.36 | —   | 40.2% | 48.7% |  3% / 72% | 0.73 |
+| 0.30, 0.25        | 3.99       |    30 |   162 / 3.6 | 0.46 | 0.16 | 38.9% | 49.4% |  8% / 46% | 0.51 |
+| 0.30, 0.50        | 2.45       |   254 |   219 / 4.3 | 0.54 | 0.28 | 40.1% | 59.9% | 16% / 44% | 0.35 |
+| 0.30, 0.75        | 1.71       | 1,034 |   651 / 12  | 0.57 | 0.39 | 39.9% | 57.5% | 42% / 42% | 0.50 |
+| 0.30, all (s.12)  | 1.34       | 2,188 | 1,769 / 35  | 0.59 | 0.51 | 32.2% | 34.2% | 74% / 75% | 1.72 |
+
+1,000 events to fill, every row on a clean list under a focus of 0.3. The two melt columns are
+the share of the queue ahead that left by cancel on the melting side; the ratio is section 10's,
+from 5,000 shares back, traded over cancelled in that bucket. The 5,000-20,000 bucket holds 45
+to 62 pairs at 0.15 and 32 to 61 at 0.30; the thin end is the 0.30 book with nine orders in it,
+where many seeds end the warm-up with one side empty and nothing to join. The 20,000+ row never
+fills in any of these cells.
+
+### The held column sees the spread, and the ratio sees the queue's own pads
+
+At 0.30 the held fill rate from 5,000-20,000 back goes 3%, 8%, 16%, 42%, 74% with the share,
+monotone and convex as prediction 2 said, and the live orders go 9, 30, 254, 1,034, 2,188: the
+book survives from a half share up. The 0.75 cell is at 42% where the prediction asked for over
+45%, which is the width of a bound (it failed on that clause and no other), and the shape is the
+one the spread sets. The held queue is protected from the cancel stream, so nothing in it ever
+re-posts; what decides whether the market sells reach it is how often the spread has room for an
+improver from the flow, and the spread goes 4.4, 4.0, 2.5, 1.7, 1.3 ticks. Section 11 read its
+non-monotone held column as the improvers racing the market orders, and section 12 built one
+improver to order; this column is the race with the spread closing, and the held order wins more
+of it at every step. The 1,000-5,000 bucket goes 72%, 61%, 84%, 97%, 100%, the same climb from
+the half share up.
+
+The trade-to-cancel ratio from 5,000 back at 0.30 goes 0.73, 0.51, 0.35, 0.50, 1.72. It does not
+cross one between the 0.50 and 0.75 shares, where prediction 3 put it; it crosses between 0.75
+and all, and before that it falls under the no-re-post cell at every share short of all of them,
+lowest at the half (prediction 3 failed). That is section 12's half-share dip, at a rate where the
+book is not empty: 254 live orders where the 0.45 cell had eight, a 2.5-tick spread where it had
+3.8. The dip is in the ratio and not in the held column because the ratio is measured on the
+melting side, and on the melting side the pads in front of us are what the cancel stream draws
+from. A pad that is cancelled from our level and re-posted lands one tick in front of us when the
+spread has room, as a new order with a new id, and the accounting counts it as cancelled from the
+queue ahead — which it is — and then it takes the market sells that would have reached what is
+left. In the 5,000-20,000 bucket the queue ahead lost 60% of itself to cancels and 21% to trades
+at the half share, against 49% and 36% with none; the fills on the melting side fell from 72% to
+44%, and a queue that fills at event 480 stops being cancelled at 480, so the longer waits are
+also where more of the queue is drawn. At 0.75 the melting queue fills 42% of the time and the
+held one 42%: the melt is worth nothing to the order behind it, because what leaves by cancel
+comes back in front. At all of them the spread is 1.3 ticks, the re-posts land behind us at our
+price, and the ratio is 1.72. So section 12's "the two effects together" was half right. The
+removals are what keep the spread open, and a wide spread is what zeroes the held column — at
+0.30 the half share closes the spread to 2.5 ticks and the held fill rises, not falls. The ratio
+dips on its own, wherever the spread has room and the cancels are the queue's own, and it needs
+no empty book to do it.
+
+At 0.15 the ratio rises at every step, 1.78, 2.07, 2.81, 2.96, 4.51, and stays over one, which
+is the half of prediction 3 that held. The re-posts per trade there top out at 0.21, and the
+book is 1,100 to 2,900 orders, so the queue of 300 pads is a fifth of what the focus can land on
+and its pads are a small share of the improvers. At 0.30 with a share of 0.75 the book is 1,034
+orders — the same size as the 0.15 book at a quarter share — and the spread is narrower, 1.7
+ticks against 2.1, and the ratio is under its no-re-post cell where the 0.15 one is over. The
+difference is 0.39 re-posts per trade against 0.05. Section 12 said which of the two things a
+re-post is depends on the spread, not on the message; it depends on the spread and on how many
+of the re-posts are the queue's own pads, and the prediction's thresholds for both (a spread over
+two ticks and re-posts per trade over 0.5) were the wrong numbers, since the dip is there at 1.7
+ticks and 0.39.
+
+### Two cells the prediction got wrong by less than it looks, and one it may not have
+
+Prediction 1 said the held fill rate at 0.15 would be monotone in the share, and it goes 40%,
+52%, 65%, 55%, 74%: a ten-point drop at 0.75 on buckets of 54 and 62 pairs, where one binomial
+standard error on a fill rate near 60% is six points, with the melting side moving the same way
+on the same seeds (70% to 56%). The bucket's composition moves with the touch — the median
+shares ahead is 8,418 at 0.75 against 8,156 at the half, because a pad of 8,000 sits behind a
+touch that is 2,800 shares deep instead of 1,500 — and the traded share of the queue ahead dips
+with it, 65% to 55%. I cannot tell a dip from noise on 45 seeds, and the other clause of the
+prediction held: the re-posts per trade at 0.15 are 0.05, 0.11, 0.16, 0.21, under 0.25 at every
+share. The honest reading is that the 0.15 column rises with the share and one cell is ten
+points low for a reason the next run should settle with three times the seeds.
+
+Prediction 4 put the book at 0.30 with a half share between 300 and 652 orders, from the
+removal rate: half of 0.30 live cancels per event is 0.15 removals, which is the rate that left
+section 11's clean book at 0.15 with 652. It holds 254 (prediction 4 failed). The removals are
+0.15 per event as the arithmetic said, but the arithmetic forgot the other side of the event
+mix: at a cancel share of 0.30 the limit orders are 49% of events against 60% at 0.15, so the
+passive arrivals are 0.40 per event against 0.48, and the re-posts walk orders to a touch that
+prints 0.54 times an event, where a traded order is gone the same as a removed one. The fewer
+arrivals on their own would take 652 to about 535; the walk takes it the rest of the way to 254.
+
+Prediction 5 said the 20,000+ melt would fall with the share at both rates. At 0.15 it does,
+23.8% to 15.3%, in step with the book going 652 to 2,915 orders; at 0.30 it is 40.2%, 38.9%,
+40.1%, 39.9%, 32.2% — flat from none to 0.75 while the book goes from nine orders to 1,034
+(prediction 5 failed on that clause; the spread fell and the live orders rose at every step at
+both rates). The prediction's mechanism was wrong on its face: a pad that comes back behind us is
+still a share that left the queue ahead, and the accounting counts it. What the flat row says is
+that the queue's share of the live cancels at 0.30 is 42%, 39%, 40%, 40%, 33% across the dial. In
+the nine-order book the queue is nearly everything there is, but it sits behind the flow's
+improvers in a 4.4-tick spread, one or two ticks from the touch at a focus weight of 0.3 or
+0.09; as the share closes the spread the queue becomes the touch and takes weight one, and the
+levels around it fill with the orders the re-posts have been walking in. The two move together
+and cancel until the book is 2,000 orders deep. The melting that section 11 called the rate's
+work is, at this rate, the rate's: it is 300 live cancels per 1,000 events, and 40% of them land
+on us whatever the book around us looks like.
+
+### What this does not model
+
+- **One cell may be noise, and the whole grid is 45 seeds.** The 0.15 column's drop at 0.75 is
+  within the error of a fill rate on 60 pairs. The two 0.15 cells at 0.50 and 0.75 at three times
+  the seeds is a ten-minute run and would say whether there is a dip to explain.
+- **The spread and the share still move together.** Every cell here changes the spread, and the
+  held column tracks it. A sweep that holds the spread at two ticks across the dial — more
+  passive arrivals as the removals rise — would say how much of the ratio's dip is the spread
+  having room and how much is the queue's share of the cancels.
+- **The order under study never re-posts.** At 0.30 with a share of 0.75 it fills 42% of the
+  time whether the queue melts or not, and the thing a real maker does in that book is improve.
+  Section 8's join-or-improve table with the melt and the re-posts both on is the run that
+  prices that, and it has still not been done.
+- **Every re-post is one tick toward the touch.** The dial has one direction. A share that walks
+  away, or changes size at the same price, is a different message to the order behind it and the
+  accounting here would count it the same way.
+
 ## What isn't modeled
 
 - One symbol, one venue. No routing, no NBBO, no Reg NMS.
@@ -1181,6 +1332,10 @@ points under uniform cancels and fifteen under the focus.
   market. Section 11 also finds the depth hump was mostly the stale cancel list. Section 12 lets
   a cancel be a re-post a tick nearer the touch, and the book keeps its depth at 0.45 with the
   ratio at 0.85; the rate that inverted the empty market does not invert the deep one at 0.30.
+  Section 13 sweeps the re-post share at 0.15 and 0.30 and finds the held fill rate rises with
+  it at both rates while the ratio at 0.30 dips at the half share, to 0.35 against 0.73 with no
+  re-posts, in a book of 254 orders: the dip is the queue's own pads coming back in front of it,
+  and it never needed the book empty.
 - Agents have no memory, no inventory, and no information — which is exactly what makes it a
   valid null model, exactly what makes the depth magnitudes wrong, and, per section 8, exactly
   why adverse selection comes out with the wrong sign here.
