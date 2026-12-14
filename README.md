@@ -219,11 +219,11 @@ it went in: between the flat 2% and 4% rows in 112 cells of 112, nearer
 the 4%.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-473 tests.
+481 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 473 passed
+python -m pytest -q                 # 481 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
@@ -247,6 +247,7 @@ python focus_study.py               # and whether it melts once the cancels know
 python cancel_rate_study.py --part facts   # turn the cancel rate up; and the stylized facts on a clean cancel list
 python cancel_replace_study.py --part report   # let a cancel be a re-post, and keep the book at a busy touch
 python replace_share_study.py --part report    # sweep the re-post share where the book survives
+python replace_seed_study.py --part all        # the 0.15 dip on three times the seeds; the 0.30 cells split by the spread at entry
 python latency_study.py             # what a 15us disadvantage costs a market maker
 python auction_study.py             # the opening auction, where the rules differ
 ```
@@ -332,6 +333,16 @@ trade-to-cancel ratio at a cancel share of 0.30 dips at the half share to
 0.35 against 0.73 with no re-posts, in a book that holds 254 orders. The dip
 is the queue's own pads being cancelled and coming back one tick in front of
 it, and it never needed the book empty.
+Section 14 reruns the one cell section 13 could not read, the ten-point drop
+in the 0.15 column, on three times the seeds, and there was no drop: the two
+cells are 60% and 58% on 135 seeds, 2.7 points apart with a standard error
+of 5.4, and the 90 seeds section 13 never saw have them in the other order.
+The same section splits the 0.30 cells by the spread the order was placed
+into, since the simulator has no knob that pins the spread: within a bucket
+the trade-to-cancel ratio still dips at the half share, so the dip is the
+pads and not the spread, while the held fill rate keeps two thirds of its
+rise with the share, because the spread at entry is one instant of the
+spread the order lives under.
 
 ### The event-driven backtester
 

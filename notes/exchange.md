@@ -1303,6 +1303,164 @@ on us whatever the book around us looks like.
   away, or changes size at the same price, is a different message to the order behind it and the
   accounting here would count it the same way.
 
+## 14. Rerun the 0.15 dip on three times the seeds and split the 0.30 cells by the spread they were placed into, and find the dip was the other cell
+
+Section 13 closed by naming two things it had not run. The first was a cell it could not read: the
+held fill rate from 5,000-20,000 back at a cancel share of 0.15 went 40%, 52%, 65%, 55%, 74% with
+the re-post share, and the ten-point drop at 0.75 sat on 54 and 62 pairs from 45 seeds, where one
+binomial standard error on a rate near 60% is six points. `replace_seed_study.py` reruns the two
+0.15 cells at re-post shares of 0.50 and 0.75 with 135 seeds — section 13's 45 and 90 new ones —
+and everything else as in its grid: five pads, 1,000 events, focus 0.3, clean list, held against
+melting. The first 45 seeds rebuild section 13's cells and the report checks them against its file
+before anything else; both are identical to the digit, as are the three 0.30 cells below. The 90
+new seeds are a sample section 13 never saw and are reported on their own.
+
+The second was a sweep that holds the spread fixed across the re-post dial, so that what the
+spread does to the held column and what the queue's own pads do to the ratio come apart.
+`simulate()` has no knob for that. The spread is whatever the flow makes of the arrival, market and
+cancel shares, and there is no rate of passive arrivals to turn up against the removals; adding one
+would be a new flow, and every number in sections 1-13 is on this one. What there is instead is a
+conditioning: every pair in the grid joined the best bid of a warm book, and `MakerOutcome` keeps
+that price and the mid at entry, so the spread the order was placed into is twice the mid less the
+price, in ticks (`entry_spread_ticks()`), read back from the outcome with no change to the
+simulator. The three 0.30 cells at shares of 0.25, 0.50 and 0.75 are rerun with section 13's 45
+seeds (it kept bucket tables, not pairs), and each cell's pairs are split by that spread: two ticks
+or under against over two. Within a bucket only the re-post share varies. The caveat is built in
+and reported beside every number: the spread at entry is the warm book's, so the five pads of one
+seed share a bucket and share the horizon's event stream, and a bucket's seeds are its sample, not
+its pairs. The standard errors are the binomial ones on pairs and are lower bounds for that
+reason; in the 5,000-20,000 bucket it hardly matters, since 166 pairs come from 135 seeds, but in
+the 1,000-20,000 range of the split it does. Nine jobs, three minutes on two cores.
+
+Six predictions were written before anything ran and `seed_verdicts()` scores them. Three held
+and three failed, one of them by nine tenths of a point on the clause that was the point of the
+run, and the number it was written to settle is settled: on 135 seeds the 0.75 cell is 2.7 points
+under the 0.50 cell with a standard error of 5.4 on the difference, and on the 90 seeds section 13
+never saw the sign goes the other way.
+
+### There was no dip; the half-share cell was five points high
+
+| cancel share 0.15, re-post share | seeds | pairs | held fill | melt fill | traded share | cancelled share | traded : cancelled |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0.50, section 13's seeds | 45  |  54 | 64.8% ± 6.5 | 70.4% ± 6.2 | 65.1% | 23.2% | 2.81 |
+| 0.50, 90 new seeds       | 90  | 112 | 58.0% ± 4.7 | 57.1% ± 4.7 | 54.6% | 23.4% | 2.34 |
+| 0.50, all                | 135 | 166 | 60.2% ± 3.8 | 61.4% ± 3.8 | 57.9% | 23.3% | 2.49 |
+| 0.75, section 13's seeds | 45  |  62 | 54.8% ± 6.3 | 56.5% ± 6.3 | 54.5% | 18.4% | 2.96 |
+| 0.75, 90 new seeds       | 90  | 110 | 59.1% ± 4.7 | 60.9% ± 4.7 | 59.6% | 18.6% | 3.21 |
+| 0.75, all                | 135 | 172 | 57.6% ± 3.8 | 59.3% ± 3.7 | 57.7% | 18.5% | 3.12 |
+
+5,000-20,000 shares back, 1,000 events, the ± a binomial standard error in points. The difference,
+0.75 less 0.50, is −2.7 points on the held side with a standard error of 5.4 (the two cells taken
+as independent; they share the main random stream and differ in the re-post draw, so the true
+error is if anything smaller), and −2.1 ± 5.3 on the melting side. Half a standard error. The 90
+new seeds put the 0.50 cell at 58.0% and the 0.75 cell at 59.1%, so the sample section 13 never
+saw has the two cells one point apart in the other order. What section 13's 45 seeds had was not a
+low cell at 0.75 but a high one at 0.50: 64.8% against 58.0% on the new seeds, a seven-point draw
+on 54 pairs, with the 0.75 cell at 54.8% four points under its own new seeds. The melting side's
+"same way on the same seeds" was the same draw — 70.4% on the old seeds, 57.1% on the new.
+Prediction 1 asked for the difference within three points under and the new seeds at 0.75 at 60%
+or over; the difference is −2.7 and the new seeds are 59.1%, and it failed on the second clause by
+nine tenths of a point. Prediction 2 held: both cells between 55% and 72%, the melting side within
+eight points of the held side (1.2 and 1.7 points, where section 13 had 5.6 and 1.6 on the old
+seeds — the melt at 0.15 is worth about a point to the order behind it at either share).
+Prediction 3 held on every clause: 166 and 172 pairs, standard errors of 3.8 points on every fill
+rate, 5.4 on the difference, and the difference at half of it.
+
+So the 0.15 held column from 5,000-20,000 back is now 40%, 52%, 60%, 58%, 74%, with the middle
+two on 135 seeds and the other three still on 45. It rises from none to the half share and is
+flat from the half to 0.75, which is what the warm spread says it should be — 1.95 to 1.83 ticks
+is a tenth of a tick, where none to the half is 2.40 to 1.95 — and then jumps 16 points to the
+all-re-post cell, which is section 12's, on 61 pairs. The traded share of the queue ahead, which
+section 13 read as dipping 65% to 55% with the fill rate, is 57.9% and 57.7% on 135 seeds: the
+same number. The ratio from 5,000 back is 2.49 at the half share and 3.12 at 0.75, against 2.81 and
+2.96 on 45 seeds, and the column 1.78, 2.07, 2.49, 3.12, 4.51 still rises at every step, which was
+the half of section 13's prediction 3 that held and still does. The 20,000+ melt is 20.5% and
+17.4% against 20.3% and 17.6%: that row was never in doubt, because it is a sum over 135 and 139
+queues of 30,000 shares and not a count of fills.
+
+### The entry spread takes a third of the held column's rise, and the half-share dip survives in both buckets
+
+| cancel share 0.30, re-post share | spread at entry | seeds | pairs | held fill | melt fill | traded share | cancelled share | traded : cancelled |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 0.25 | ≤ 2 ticks | 16 |  32 | 46.9% ± 8.8 | 68.8% ± 8.2 | 35.0% | 51.4% | 0.68 |
+| 0.25 | > 2 ticks | 21 |  43 | 25.6% ± 6.7 | 53.5% ± 7.6 | 23.3% | 48.2% | 0.48 |
+| 0.25 | all       | 37 |  75 | 34.7% ± 5.5 | 60.0% ± 5.7 | 28.3% | 49.6% | 0.57 |
+| 0.50 | ≤ 2 ticks | 28 |  59 | 61.0% ± 6.3 | 71.2% ± 5.9 | 28.0% | 59.4% | 0.47 |
+| 0.50 | > 2 ticks | 17 |  36 | 36.1% ± 8.0 | 55.6% ± 8.3 | 22.6% | 53.5% | 0.42 |
+| 0.50 | all       | 45 |  95 | 51.6% ± 5.1 | 65.3% ± 4.9 | 26.0% | 57.1% | 0.45 |
+| 0.75 | ≤ 2 ticks | 38 |  87 | 71.3% ± 4.9 | 73.6% ± 4.7 | 38.3% | 51.7% | 0.74 |
+| 0.75 | > 2 ticks |  7 |  19 | 73.7% ± 10.1 | 73.7% ± 10.1 | 34.2% | 52.3% | 0.65 |
+| 0.75 | all       | 45 | 106 | 71.7% ± 4.4 | 73.6% ± 4.3 | 37.6% | 51.8% | 0.73 |
+
+Pairs from 1,000-20,000 shares back, which is wider than section 10's ratio bucket because the
+split halves the cells; the 5,000-20,000 version is in the file and is quoted where it differs.
+The "all" rows are section 13's cells rerun and pooled, and their 5,000-20,000 rows are its table
+to the digit (8.1%, 15.6%, 41.7% held; 0.51, 0.35, 0.50 ratio). The eight seeds missing at 0.25
+are the ones whose warm book ended with a side empty, where there was no touch to join. The spread
+at entry went where the warm spread said it would, and further: 16 of 37 seeds at or under two
+ticks at 0.25 (43%), 28 of 45 at the half (62%), 38 of 45 at 0.75 (84%), where the mean warm
+spreads are 4.0, 2.5 and 1.7 ticks. Prediction 4 asked for under 40% at 0.25 and at least eight
+seeds in every cell, and it failed on both: 43%, and the wide bucket at 0.75 holds seven seeds, 19
+pairs, and a standard error of ten points. That row is in the table and in no sentence below.
+
+The spread bucket is worth what section 13 said the spread was worth. At the two shares where both
+buckets have seeds, an order placed into a spread of two ticks or under fills 21 and 25 points
+more often than one placed into a wider one from 1,000-20,000 back (46.9% against 25.6% at 0.25,
+61.0% against 36.1% at the half), and from 5,000-20,000 back the wide bucket never fills at all —
+0 of 21 pairs at 0.25 and 0 of 17 at the half — while the narrow one fills 18.8% and 25.0%. A
+queue 5,000 deep placed behind a three-tick gap does not get reached in 1,000 events at this rate,
+at any share short of 0.75, because the flow's improvers land in the gap first. Within the narrow
+bucket the held column still rises with the share: 46.9%, 61.0%, 71.3% from 1,000-20,000 back, a
+rise of 24 points where the pooled rise is 37, and 18.8%, 25.0%, 43.9% from 5,000-20,000, 25
+points where the pooled rise is 34. Prediction 5 said under half; it is two thirds and three
+quarters, and the prediction failed on that clause, on the wide bucket's rise (48 points, with
+seven seeds at its top) and on the 15-point gap at 0.75, where the wide bucket is two points over
+the narrow one on those seven seeds. The reading is not that the spread is a third of the held
+column. It is that the spread at entry is one instant of it. The horizon is 1,000 events of the
+share's own flow, whose mean spread is 4.0 ticks at 0.25 and 1.7 at 0.75, and a one-tick spread
+at entry at the 0.25 share is a spread about to reopen: the book there holds 30 live orders, and
+the first removal at the touch opens it. Conditioning on the entry spread holds the spread fixed
+for the first event and lets the share set it for the next 999, so the two thirds that survive are
+the spread over the horizon as much as they are anything else. Section 13's sentence stands — the held queue is protected, nothing in it
+re-posts, and what decides whether the sells reach it is the room in front of it — but this run
+cannot say how much of that room is the share's and how much is the pads', because the only
+spread it can condition on is the one at the door.
+
+The ratio can. Within each bucket the traded-to-cancelled ratio is lowest at the half share:
+0.68, 0.47, 0.74 in the narrow bucket and 0.48, 0.42, 0.65 in the wide one from 1,000-20,000
+back, and 0.61, 0.36, 0.52 against 0.42, 0.32, 0.37 from 5,000-20,000 (prediction 6 held on every
+clause). The dip does not need the spread bucket, so it is not the spread: at a fixed entry spread
+the half share still turns the most of the queue's own pads into improvers per market order, 0.28
+re-posts per trade against 0.16 at 0.25, and at 0.75 the 0.39 re-posts per trade land behind the
+queue more often than in front because the horizon's spread is 1.7 ticks. The wide bucket's ratio
+is under the narrow bucket's at every share, by 0.20, 0.05 and 0.09, and that is the spread's
+part: a re-posted pad can only step in front of the queue when the spread has room, and an order
+placed into room sees more of its pads come back in front. Section 13 said the dip is there
+"wherever the spread has room and the cancels are the queue's own", and the two buckets are that
+sentence taken one word at a time. The cancelled share of the queue ahead is 59% at the half
+share in the narrow bucket against 51% and 52% at the shares either side, which is the same peak
+the melting fill rate has (71%, between 69% and 74%): the pads leave fastest at the share where
+the most of them come back in front, and the order behind them is not helped by it.
+
+### What this does not model
+
+- **The end points at 0.15 are still 45 seeds.** The column is 40%, 52%, 60%, 58%, 74% with the
+  middle two on 135 seeds and the all-re-post cell on 61 pairs. A 16-point step from 0.75 to all,
+  after a flat step from the half to 0.75, is nearly three of that cell's own standard errors (5.6
+  points on 61 pairs); the same rerun of section 12's 0.15 cell with every cancel a re-post would
+  say whether it is a step or another high draw.
+- **The entry spread is a snapshot.** `rest_one_order()` keeps the mids over the horizon and not
+  the spreads; one more list in its hook would give the mean spread each order actually lived
+  under, and conditioning on that is the version of this split that holds the spread fixed for
+  1,000 events instead of one. The two thirds of the held column's rise that survived here is
+  the first number that run would move.
+- **The wide bucket at 0.75 is seven seeds.** A split that needs the wide spread at the high
+  share needs more seeds at that cell, not more pads: the five pads of a seed share its book and
+  its event stream, and the standard errors on pairs are lower bounds there.
+- **The order under study never re-posts.** Section 8's join-or-improve table with the melt and
+  the re-posts both on is still the run that prices what a maker does in the 0.30 book, and it
+  has not been done.
+
 ## What isn't modeled
 
 - One symbol, one venue. No routing, no NBBO, no Reg NMS.
