@@ -2817,8 +2817,12 @@ at 116% of the capital read on a NAV that has paid 2% for ten years, and
 no clause above the line changes what is under it.
 
 What this does not do: the catch-up runs at the full rate; at 80% or 50%
-the finish moves out — perf × hurdle dollars / (catch − perf) — and the
-tie window with it. The escrow path is on the yearly hard hurdle at
+the finish moves out — perf × hurdle dollars / (catch − perf) — ~~and the
+tie window with it~~ (section 22: the window where both schedules are
+short of it widens, 4 cells at 80% and 15 at 50%, and there is no tie in
+it; short of the finish the investor is paid the line plus (1 − c) of the
+slice, and the slice is the zero-and-thirty side's). The escrow path is on
+the yearly hard hurdle at
 zero-and-thirty only, section 20's arm, and the fund escrow's 16.6% against
 the path's 9.0% says the comparison that matters is the book against
 2023's 5%, which a treasury escrow in a decade that ended at 0.1% would
@@ -2826,6 +2830,268 @@ lose. And the lifetime line compounds a hurdle the document fixed in 2015;
 a document that sets the hurdle to the treasury rate, as some do, would
 have drawn a line at 19% over the decade instead of 63%, and every count
 in this section is a count against the wrong line for that document.
+
+### 22. Run the catch-up at 80% and 50% under the clawback, and put the escrow path on the other two clauses — and find the tie was the full rate's, a lower rate pays the investor on the zero-and-thirty side only, and an escrow that earns is a clawback on the compounding hurdle and the manager's whole gain on the catch-up
+
+Reproduce with: `python fill_realism.py --section 22` (arithmetic on section
+11; nothing is re-run)
+
+Section 21 closed naming two things it had not run. The catch-up ran at the
+full rate, where the lifetime cap short of the finish is everything over
+the line and two documents with it in tie on the net to the dollar; at 80%
+or 50% the finish moves out, to perf × hurdle dollars / (catch − perf).
+Section 17 ran those rates on the yearly clause with no clawback and found
+they barely moved, because the years that get charged finish the catch-up
+at any rate. And the escrow path ran on the yearly hard hurdle only,
+section 20's arm. So `catch_up_rate_sweep()` runs section 21's seven arms
+on the 42 cells at 2%, 5% and 8% under the catch-up at 80% and at 50%, with
+`lifetime_catch_up_finish()` giving each cell its own finish — a third of
+the hurdle dollars at 80% and two-and-twenty, two thirds at 50%, against
+the full rate's quarter — and `clause_escrow_sweep()` runs section 20's
+escrow rows and section 21's path on the compounding hurdle and the
+catch-up at zero-and-thirty under the terminal test: cash, treasuries at
+2%, the fed funds path, treasuries at 4%, and the fund. 3,024 walks, under
+half a second. The harness reproduces section 21's $10bn cell at 20% and a
+5% hurdle under the catch-up's terminal clawback to the dollar,
+$6,273,560,759.79 net to the investor, before anything new runs.
+
+The predictions, written first. The finish moves out and the 2% row does
+not notice: section 21's 2% row had 30 cells past 5.5% of capital and 5
+under it with the nearest cell over standing 16% over its line, so 30 stay
+past the finish at both rates; at 5% the 14 past 15.7% become 8 to 12 past
+20.9% and 3 to 8 past 41.8%; at 8% none; and section 21's identity holds
+at both rates, nothing returned past the finish and something short of it.
+The tie does not survive the rate: short of the finish the cap at a rate c
+is c of what stands over the line, the investor is paid the line plus
+(1 − c) of the slice, and the slice is bigger under the document with no
+2% in it, so the two ties are 0 at both rates and the investor prefers
+zero-and-thirty in 378 of 378 against the same document at each. The
+window — both schedules over the line and short of the finish — widens
+from 2 cells to at least 8 at 80% and 12 at 50%, and in every one the net
+gap is (1 − c) of the difference in the slices to the dollar. The charges
+barely move, under 5% at 80% and 20% at 50% everywhere, and the lifetime
+test is where the rate bites: the two-and-twenty terminal arm keeps at
+least 10% less at 5% at 80% and 25% less at 50%. The path sits between the
+flat 2% and 4% rows in every charged cell of both clauses, nearer 4%,
+because neither clause charges in 2022 or 2023. The escrow turns the
+compounding hurdle's clawback on: its charges sit 3% to 10% under the
+lifetime cap in the cells the cash test did not bite, growth of g raises
+the escrow by g and the cap by 30% of g, so the path bites in at least 20
+cells at 2% and 12 at 5%, the fund in 30 and 20, and every newly bitten
+cell still keeps more than cash. And the treasury rate is worth nothing to
+the investor under an unfinished catch-up: short of the finish a dollar of
+growth is a dollar of cap, so the manager keeps 100% of it and the
+investor gets the cash arm's dollars back in every such cell, while the
+growth lifts 2 to 4 of the 25 cells that returned everything at 8% over
+their line.
+
+Seven predictions; four failed. Three on counts that landed on the wrong
+side of a threshold by a few cells, and one on a zero-and-thirty identity
+section 21 never checked, which turns out not to be one.
+
+**The lifetime finish, as a share of the capital, and the charged cells
+past it on the terminal arms, with the cells past it that returned nothing
+and the cells short of it that returned something; then the carry kept
+across the surface, $bn:**
+
+```
+                                      2% hurdle                 5% hurdle                 8% hurdle
+                              finish  past  nothing/something   finish  past  n/s      finish  past  n/s      kept 2%  5%    8%
+   100%   0-and-30 terminal    9.4%   33/40    33/7             26.9%   18/38  18/19    49.5%   0/34   0/34     44.43  27.21  0.43
+          2-and-20 terminal    5.5%   30/35    30/5             15.7%   14/34  14/20    28.9%   0/34   0/34     16.58   3.56  0.0002
+    80%   0-and-30 terminal   13.1%   32/40    32/7             37.6%   17/38  17/20    69.3%   0/34   0/34     43.34  23.26  0.34
+          2-and-20 terminal    7.3%   30/35    30/5             20.9%   10/34  10/24    38.5%   0/34   0/34     16.58   3.15  0.0002
+    50%   0-and-30 terminal   32.8%   30/40    30/10            94.1%    0/38   0/33   173.4%   0/34   0/34     40.66  15.36  0.23
+          2-and-20 terminal   14.6%   30/35    30/5             41.8%    6/34   6/28    77.1%   0/34   0/34     16.55   2.17  0.0002
+```
+
+**The finish moves out, the 2% row does not notice, and at zero-and-thirty
+the charges can sit under the cap short of it.** At two-and-twenty the 30
+cells past the finish at 2% are 30 at 80% and 30 at 50%, the 14 at 5% are
+10 and 6, and at 8% nothing reaches 38.5% or 77% of the capital over a
+line at 116% of it. On that arm the identity held in every charged cell at
+every rate: the 30, 10 and 6 past the finish returned nothing, the 5, 24
+and 28 short of it returned something, and 34 of 34 at 8%. The prediction
+failed on the zero-and-thirty arm, where the same test returned nothing in
+8 cells short of the finish — 1 at the full rate, which section 21 had
+not looked at, 2 at 80% and 5 at 50%. The $20bn fund at 30% and 5% charged
+$5,039m against a cap of $5,107m; at 80% the $5bn fund at 2% charged
+$459.8m against $473.6m and at 10% $1,442.8m against $1,467.0m; and at
+50% the whole $100m row at 5% charged $41.4m to $43.3m against caps $0.0m
+to $1.2m above them. At 50% with a 30% incentive fee the yearly finish is
+one and a half times the year's hurdle dollars, so no year on this tape
+finishes, every charged year is half of what stands over the yearly line,
+and the cap is half of what stands over the lifetime line; the two differ
+by the hurdle dollars the yearly clause exempted along the way against the
+ten compounded on the capital, which in a $100m fund that grossed 145%
+of its capital is under 3% of the charges, and the test has nothing to
+return. The identity that made section 21's finding is a two-and-twenty
+fact on this tape — the 2% keeps that fund near the line, so the charges
+are a fifth of the up years' excess and the cap is the thin slice at the
+end.
+
+**The tie was the full rate's. Short of the finish a lower rate pays the
+investor (1 − c) of the slice, and the slice is on the zero-and-thirty
+side.** No tie to the dollar in 378 comparisons against the same document
+at 80% and none at 50%, and zero-and-thirty preferred in 378 of 378 at
+each, on the net; at the full rate 2 of the 378 were ties. The $10bn fund
+at 20% and 5% says where the dollars are. Two-and-twenty's terminal arm
+leaves the investor $6,274m at every rate, because that fund ends $1.2m
+to $1.5m over its line, the manager keeps c of that and the investor the
+line whatever c is. Zero-and-thirty's ends $2,502m over the same line: the
+investor had $6,273.6m at the full rate, the tie, and has $6,774m at 80%
+and $7,532m at 50%, 20% and 50% of the slice. The gaps are −$500.1m and
+−$1,258.2m, (1 − c) × ($2,501.8m − $1.2m) and (1 − c) × ($2,517.9m −
+$1.5m) to the dollar; the $100m fund at 5% and 8%, section 21's other tie,
+goes −$7.2m and −$18.7m the same way, 0.2 and 0.5 of $36.4m less $0.2m.
+The window is 4 cells at 80% and 15 at 50%, not 8 and 12. At 80% the
+two-and-twenty side stands over its line and short of its finish in 10
+cells at 5%, and in 7 of them the zero-and-thirty side is past its 37.6%
+finish, because the fund with no 2% in it is the one that gets far over:
+3 cells, and the $100m fund at 8%; at 50% the zero-and-thirty finish is
+94% of the capital, nothing reaches it, and the window is every cell where
+two-and-twenty ends over the line and short — 14 at 5% and 1 at 8%. The
+identity holds in every window cell where the test bit on both sides, 3 of
+4 and 15 of 15, and the one it misses is the $5bn fund at 10% and 5%,
+where the zero-and-thirty charges were $24.3m under the cap: the gap is
+−$281.8m, (1 − c) of the slice is −$257.5m, and the $24.3m is the
+manager's. The bill follows: the catch-up's terminal clawback undercut the
+same document on the bill in 9 and 6 cells at the full rate, in 3 and 5 at
+80%, in 0 and 0 at 50% — those were the cells where the two-and-twenty
+manager was paid a whole small slice and the zero-and-thirty one a whole
+big one, and once the investor keeps half of each the 2% is the bill
+again.
+
+**The charges barely move; the lifetime test is where the rate bites.**
+The carry charged along the way moves by at most 3.4% at 80% and 15.8% at
+50%, both on zero-and-thirty's interim arm at 8%, and at two-and-twenty by
+under 0.5% and 8%: section 17's finding, that the years which get
+charged finish the catch-up at any rate, is still true of the years. The
+decade is another matter. Two-and-twenty's terminal arm keeps $3.56bn at
+5% at the full rate, $3.15bn at 80% and $2.17bn at 50%, 11.4% and 39.1%
+less, while at 2% it keeps $16.58bn, $16.58bn and $16.55bn, because the 30
+cells past the finish keep the plain fifth of the decade's profit at every
+rate and the 5 short of it are under the line and keep nothing.
+Zero-and-thirty's goes $27.21bn, $23.26bn, $15.36bn at 5%, 14.5% and
+43.5% less. The rate is a share of the slice at the end, and the slice at
+5% is most of what the test leaves.
+
+**The path is between the flat rows on both clauses, and on the
+compounding hurdle it is a 2021 escrow.** 112 of 112 charged cells on the
+catch-up and 80 of 80 on the compounding hurdle sit between the 2% and 4%
+escrows, over the 4% row in none, growth a median 8.9% and 9.2%; the
+clauses charge in 2016, 2017, 2019, 2020, 2021 and 2024, never in 2018,
+2022 or 2023. The kept dollars are nearer the 4% row in five of the six
+hurdle rows. The sixth is the catch-up at 8%: $0.50bn at 2%, $0.58bn on
+the path, $0.66bn at 4%, $72m and $81m apart, because what is kept at 8%
+is not 30% of the growth but the growth itself in the cells over the line
+and the growth less the shortfall in the four the escrow lifts, and the
+path's 8.5% on the $1bn cells sits 3.2 points over the 2% escrow's and
+2.6 under the 4% one's. That is the prediction that failed on one row of
+six. The
+compounding hurdle's path is nearer the 4% row than the yearly hurdle's
+was: 34 of its 80 charged cells were charged only in 2021 and 2024, where
+the path's 9.8% is the 4% escrow's 10.0%, because a 2021 charge waits
+through 1.7%, 5.0% and 5.1% and a 2024 charge waits through nothing.
+
+```
+   5% hurdle, 20%         cash      treasury 2%     treasury path     treasury 4%         fund
+   compounding        kept       kept  growth      kept  growth      kept  growth     kept  growth
+   $0.1bn               25        26   +4.5%        27   +8.1%        27   +9.3%       29  +23.2%
+   $1bn                162       168   +4.1%       175   +8.3%       175   +8.4%      181  +15.6%
+   $2bn                276       286   +3.6%       296   +7.3%       296   +7.4%      306  +14.2%
+   $5bn                366       388   +6.1%       411  +12.2%       411  +12.4%      423  +15.7%
+   $10bn               783       800   +6.1%       816  +12.2%       817  +12.4%      814  +11.2%
+   $20bn                 0         0   +6.1%         0  +12.2%         0  +12.4%        0   +7.3%
+   catch-up
+   $0.1bn               41        44   +5.1%        45   +8.1%        45  +10.6%       47  +25.2%
+   $1bn                337       347   +5.3%       350   +8.5%       352  +11.1%      363  +21.7%
+   $2bn                625       634   +5.0%       640   +8.2%       644  +10.5%      662  +20.1%
+   $5bn              1,245     1,317   +5.5%     1,351   +9.1%     1,359  +11.4%    1,380  +16.6%
+   $10bn             2,502     2,664   +6.1%     2,713  +10.2%     2,733  +12.7%    2,765  +16.7%
+   $20bn                 0         0   +6.3%         0  +10.5%         0  +13.1%        0  +11.8%
+   catch-up, 8%
+   $0.1bn               30        32   +5.1%        33   +8.1%        34  +10.6%       40  +25.2%
+   $1bn                  0         0   +5.3%        10   +8.5%        19  +11.1%       55  +21.7%
+   $2bn                  0         0   +5.0%         0   +8.2%         0  +10.5%        0  +20.1%
+
+   across the surface, $bn, 2% / 5% / 8%:
+   compounding kept   29.05 9.20 0.25   30.52 9.60 0.26   30.94 9.98 0.27   31.05 9.99 0.27   31.25 10.17 0.29
+   test bites, cells     5    7    6       5    7    6      35    9    8      35    9    8      35   30   15
+   catch-up kept      44.43 27.21 0.43  46.12 28.74 0.50  46.96 29.62 0.58  47.39 29.98 0.66  47.18 30.80 1.01
+   all back at 8%       25                 25                21                21                20
+```
+
+**An escrow that earns turns the compounding hurdle's clawback on, and
+the manager still keeps more.** In cash the terminal test bit the
+compounding hurdle in 5, 7 and 6 cells of 35, 30 and 15 charged; on the
+path it bites in 35, 9 and 8, and under the fund escrow in 35, 30 and 15
+— every charged cell at 2% and at 8%. Section 21 said this clause's
+charges are never refunded because each after the first is read over a
+line above the lifetime one; the same arithmetic leaves them 2.5% to 5.5%
+under the cap at 2% (median 3.6%), 4.7% to 10.9% at 5% and 5.4% to 17.5%
+at 8%. The path grows a 2% hurdle's escrow 7.0% to 12.7%, and 70% of that
+— the escrow's growth less the cap's 30% of it — is more than the room in
+all 30 cells the cash test missed, so all 30 newly bite; the flat 2%
+escrow grows it 3.5% to 7.9%, and 70% of that is less than the room in
+every one, so it bites in the same 5 cells cash did. At 5% the median
+room is 7.5% and 70% of the path's median 8.5% is 6.0%: two cells. The
+prediction had 12 there and failed on that count. What the test does when
+it bites is give back 70% of the growth over the room: $1.86bn came back
+across the surface at 2% in cash, $3.06bn on the path, $3.33bn at 4%,
+$3.77bn in the fund. And the manager is never worse off for it: in 75 of
+the 75 charged cells that keep anything he keeps more than in cash, in
+the 13 cells where both tests bite and both keep he keeps 30% of the
+growth to the dollar, and in the 34 cells the path newly bites he keeps
+the cash cap plus 30% of the growth, which is over his cash charges by the
+room. Section 21's sentence that the compounding hurdle needs no clawback
+is a sentence about an escrow in cash; an escrow that earns 9% hands the
+clawback 6% of the charges to find.
+
+**Under an unfinished catch-up the growth is the manager's whole, and the
+one thing it does for the investor is lift four funds over the line — to
+pay them the line.** In every charged cell that ends over the line and
+short of the finish under both the cash escrow and the earning one, the
+manager keeps 100% of the growth and the investor gets the cash arm's
+dollars back, to the dollar: 20 of 20 at 2%, 18 of 18 on the path and at
+4%, 17 of 17 in the fund, the counts differing because the growth pushes
+a cell or three past the finish, where the cap is the plain fee and the
+manager keeps 30% at the margin. The investor's final NAV in those cells
+is the line under either escrow. The growth lifts cells: at 8% the
+catch-up returned everything in 25 cells in cash and in 25 at 2%, and in
+21 on the path and at 4%, 20 in the fund. The $2bn fund at 5% was charged
+$647m, ended $55.6m under its line in cash, and the path grows $647m by
+$64.6m, so it ends $9.0m over and the manager keeps $9.0m; the $1bn fund
+at 20%, 30% and 50% was charged $337m, ended $18m to $25m under, grows
+$28.7m, and the manager keeps $10.3m, $4.1m and $3.7m; the $2bn fund at
+10% is $94m under and grows $61m. Section 21's yearly hurdle lifted none
+of its 22 because it had charged the $2bn fund $398m; the catch-up charged
+it $647m, and 10% of $647m covers the $55.6m. Every one of those dollars is
+the manager's, and the investor who was under the line in cash is paid
+exactly the line on the path.
+
+So: the tie was a property of the full rate, not of the catch-up — short
+of the finish a rate c pays the investor (1 − c) of a slice that is $2.5bn
+on the zero-and-thirty side of the $10bn fund and $1.2m on the
+two-and-twenty side, so the lower rate is a zero-and-thirty concession and
+the two-and-twenty investor is paid the line at every rate. The charges
+along the way do not know the rate, as section 17 said; the slice at the
+end does. And an escrow that earns is two different things under the two
+clauses: on the compounding hurdle it is the clawback's only income,
+because the charges sit a few percent under a cap that rises 30% of the
+growth while the escrow rises all of it; on the catch-up it is the
+manager's income, because the cap is the slice and the slice has the
+escrow in it.
+
+What this does not do: the escrow runs on the terminal test at
+zero-and-thirty, section 20's arm; under the interim test the growth
+accrues between refunds, and at two-and-twenty, where the catch-up's
+terminal test returns everything in 33 cells at 8%, an escrow that grows
+5% in three years would lift some of them the way it lifted the $2bn fund
+here. The catch-up at 80% and 50% is the yearly clause; the stacked clause
+of section 18 has the rate in it too and ran at the full rate only. And
+the hurdle is still the document's fixed 2%, 5% or 8%, which section 21
+already said is the wrong line for a document that floats it.
 
 ### What this still does not model
 

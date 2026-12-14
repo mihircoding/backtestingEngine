@@ -4049,6 +4049,524 @@ def print_clause_signing(cells: list[dict], path: list[dict], flat: list[dict], 
         print(f"   {'held' if p['held'] else 'FAILED':>6}  {p['prediction']}: {p['measured']}")
 
 
+# ---------- 22. the catch-up short of the full rate under the clawback, and the escrow path on the other two clauses ----------
+
+CATCH_UP_RATE_CLAUSES = ("catch_up 80%", "catch_up 50%")
+ESCROW_CLAUSES = ("cumulative", "catch_up 100%")
+CLAUSE_ESCROW_ARMS = {
+    # name: (escrow, rate) - zero-and-thirty, terminal clawback, on each of
+    # ESCROW_CLAUSES; section 20's flat rows and section 21's path on the
+    # clauses neither ran them on
+    "cash": ("cash", 0.0),
+    "treasury 2%": ("treasury", 0.02),
+    "treasury path": ("treasury", FED_FUNDS_BY_YEAR),
+    "treasury 4%": ("treasury", 0.04),
+    "fund": ("fund", 0.0),
+}
+# what a cell of either sweep keeps in the results file: the walk's totals
+# and where it ended against its line, not its path
+CELL_KEYS = ("clause", "arm", "hurdle", "aum", "participation", "incentive", "incentive_paid",
+             "clawback", "escrow_value", "manager_take", "gross_pl", "investor_net",
+             "over_the_line", "lifetime_catch_up_finish", "lifetime_cap", "charged_in")
+COMPARISON_KEYS = ("clause", "arm", "against", "hurdle", "aum", "participation",
+                   "investor_net_over_base", "take_over_base", "tie_to_the_dollar")
+
+
+def lifetime_catch_up_finish(capital: float, life: float, perf: float, catch: float = 1.0) -> float:
+    """Where the lifetime catch-up stops taking `catch` of every dollar over
+    the line: perf x (hurdle dollars) / (catch - perf) over it, the same
+    algebra as hurdle_incentive()'s yearly finish on the decade's hurdle
+    dollars, capital x ((1 + h)^T - 1). A quarter of them at 20% and the
+    full rate; a third at 80%; two thirds at 50%. A rate at or under perf
+    never finishes."""
+    if catch <= perf:
+        return float("inf")
+    return capital * (life - 1.0) * perf / (catch - perf)
+
+
+def _slim(c: dict, keys=CELL_KEYS) -> dict:
+    """A cell as the results file keeps it: the walk's totals and where it
+    ended against its line, with the charged years as one string."""
+    out = {k: c[k] for k in keys if k in c}
+    if "charged_years" in c and "charged_in" in keys:
+        out["charged_in"] = " ".join(c["charged_years"])
+    return out
+
+
+def catch_up_rate_sweep(rows: list[dict], knees: list[dict], hurdles=(0.02, 0.05, 0.08),
+                        clauses=CATCH_UP_RATE_CLAUSES, arms=SIGNING_ARMS) -> list[dict]:
+    """Section 21's seven arms under the catch-up at 80% and at 50% of
+    every dollar over the hurdle, instead of the full waterfall.
+
+    Section 21 found that an unfinished lifetime catch-up pays the investor
+    the line under either schedule - the cap short of the finish is
+    everything over the line, so the schedule only decides which manager
+    keeps the slice - and the two documents tied on the net to the dollar
+    in two cells. It closed by saying the finish moves out at 80% and 50%,
+    to perf x hurdle dollars / (catch - perf), and the tie window with it.
+    Section 17 ran those rates on the yearly clause with no clawback and
+    found they barely moved, because the years that get charged finish the
+    catch-up at any rate. This runs them under the clawback, where the
+    finish is the decade's and the cells short of it are a third of the
+    surface at 5%.
+
+    Predictions, written first.
+
+    THE FINISH MOVES OUT AND THE 2% ROW DOES NOT NOTICE. At two-and-twenty
+    the lifetime finish is a third of the hurdle dollars at 80% and two
+    thirds at 50%: 7.3%, 20.9% and 38.5% of the capital at 2%, 5% and 8%,
+    and 14.6%, 41.8% and 77%. Section 21's 2% row had 30 cells past 5.5%
+    and 5 under it, and the nearest cell over stood 16% of capital over
+    its line, so 30 stay past the finish at both rates. At 5% the 14 past
+    15.7% become 8 to 12 past 20.9% and 3 to 8 past 41.8%; at 8% none at
+    either rate. And section 21's identity holds at both rates: the
+    terminal test returns nothing in every charged cell past the finish
+    and something in every charged cell short of it.
+
+    THE TIE DOES NOT SURVIVE THE RATE. Short of the finish the cap at a
+    rate c is c x (what stands over the line), so the investor is paid
+    the line plus (1 - c) of the slice, and the slice is bigger under the
+    document with no 2% in it. So the two ties to the dollar in section
+    21's 378 catch-up comparisons against the same document are 0 at 80%
+    and 0 at 50%, and the investor prefers zero-and-thirty in 378 of 378
+    at each rate, 756 of 756 in all, on the net.
+
+    THE WINDOW WIDENS AND THE GAP INSIDE IT IS (1 - c) OF THE SLICE. In
+    every cell where both schedules end over the line and short of the
+    finish under the terminal test, the net gap between them is (1 - c) x
+    the difference in what stands over the line, to the dollar. Section
+    21 had two such cells at the full rate; the finish moves out, so there
+    are at least 8 at 80% and at least 12 at 50%.
+
+    THE CHARGES BARELY MOVE, THE KEPT CARRY DOES. Section 17's finding
+    carries over to the charges: the carry charged along the way across
+    the surface falls by under 5% at 80% and under 20% at 50%, at every
+    hurdle under both schedules. The lifetime test is where the rate
+    bites: the two-and-twenty terminal arm keeps at least 10% less at the
+    5% hurdle at 80% and at least 25% less at 50%.
+    """
+    cells = clause_signing_sweep(rows, knees, hurdles, clauses, arms)
+    for c in cells:
+        kw = _variant(c["clause"])
+        catch = kw.get("catch", 1.0) if c["hurdle_run"] > 0.0 else 1.0
+        life = c["lifetime_line"] / c["aum"]
+        c["catch"] = catch
+        c["lifetime_catch_up_finish"] = lifetime_catch_up_finish(c["aum"], life, c["perf"], catch)
+    return cells
+
+
+def clause_escrow_sweep(rows: list[dict], knees: list[dict], hurdles=(0.02, 0.05, 0.08),
+                        clauses=ESCROW_CLAUSES, arms=CLAUSE_ESCROW_ARMS) -> list[dict]:
+    """Section 20's escrow rows and section 21's path on the compounding
+    hurdle and the catch-up, which both sections ran on the yearly hard
+    hurdle only: zero-and-thirty, terminal test, the paid carry in cash,
+    in treasuries at 2%, on the decade's fed funds path, at 4%, and in the
+    fund.
+
+    Predictions, written first.
+
+    THE PATH IS BETWEEN THE FLAT ROWS ON BOTH CLAUSES. Neither clause
+    charges in 2022 or 2023 - the catch-up charges in the yearly hurdle's
+    years and the compounding line stands above the yearly mark - so every
+    charge waits through the same 2022-2024 the yearly hurdle's did, and
+    the path's escrow is worth more than the 2% one and less than the 4%
+    one in every charged cell of both clauses, with the kept dollars
+    across the surface nearer the 4% row at every hurdle.
+
+    THE ESCROW TURNS THE COMPOUNDING HURDLE'S CLAWBACK ON. Section 21
+    found the compounding hurdle's charges are never refunded because each
+    is read over a line above the lifetime one; the same arithmetic puts
+    them just under the lifetime cap, 3% to 10% of the charges under it in
+    the cells the terminal test did not bite in cash (5, 7 and 6 cells of
+    35, 30 and 15 at 2%, 5% and 8%). An escrow that grows g raises its
+    value by g and the cap by 30% of g, so 70% of the path's median 9%
+    growth is more than the room at 2% and about the room at 5%: under
+    the path the test bites in at least 20 cells at 2% and at least 12 at
+    5%, under the fund escrow in at least 30 and at least 20, and in
+    every cell it newly bites the manager still keeps more than he kept
+    in cash - the cap, which is 30% of the growth over his cash carry.
+
+    THE TREASURY RATE IS WORTH NOTHING TO THE INVESTOR UNDER AN UNFINISHED
+    CATCH-UP. Short of the finish the cap is everything over the line with
+    the escrow's value put back, so a dollar of growth is a dollar of cap:
+    in every charged cell that ends over the line and short of the finish
+    under both the cash escrow and the path, the manager keeps 100% of the
+    escrow's growth to the dollar and the investor's returned dollars are
+    the cash arm's to the dollar. And the growth lifts cells over the
+    line: the catch-up charged a third of the capital in the cells that
+    returned everything at 8%, four of which stand under 3% of capital
+    under their line, so the path lifts 2 to 4 of the 25 over it, where
+    it lifted none of the yearly hurdle's 22.
+    """
+    knee_at = {k["participation"]: k for k in knees}
+    out = []
+    for rate in sorted({r["participation"] for r in rows}):
+        col = sorted((r for r in rows if r["participation"] == rate), key=lambda r: r["aum"])
+        knee = knee_at.get(rate, {}).get("knee_aum")
+        for h in hurdles:
+            for clause in clauses:
+                kw = _variant(clause)
+                for arm, (escrow, er) in arms.items():
+                    for r in col:
+                        c = _signing_cell(col, r, knee, rate, h, arm, 0.0, 0.30, "terminal",
+                                          escrow, er, clause=clause)
+                        life = c["lifetime_line"] / r["aum"]
+                        c.update({
+                            "clause": clause,
+                            "over_the_line": c["final_nav"] + c["incentive"] - r["aum"] * life,
+                            "lifetime_catch_up_finish": lifetime_catch_up_finish(
+                                r["aum"], life, 0.30, kw.get("catch", 1.0)) if kw["form"] == "catch_up" else None,
+                        })
+                        out.append(c)
+    return out
+
+
+def catch_up_rate_verdicts(cells: list[dict], plain: list[dict], matched: list[dict],
+                           escrows: list[dict], full: list[dict] | None = None,
+                           full_matched: list[dict] | None = None) -> dict:
+    """The predictions in catch_up_rate_sweep's and clause_escrow_sweep's
+    docstrings, scored. `full` and `full_matched` are section 21's cells
+    and same-document comparison, the catch-up at the full rate, for the
+    counts the predictions start from."""
+    pct = lambda h: f"{h:.0%}"
+    hurdles = sorted({c["hurdle"] for c in cells})
+    top = max(hurdles)
+    clauses = [c for c in CATCH_UP_RATE_CLAUSES if any(x["clause"] == c for x in cells)]
+    arms = [a for a in SIGNING_ARMS if a != "0-and-30, plain"]
+    two_arms = [a for a in arms if a.startswith("2-and-20")]
+    tol = lambda c: 1e-6 * max(c["incentive_paid"], 1.0)
+    by = {}
+    for c in cells:
+        by.setdefault((c["clause"], c["arm"]), {})[(c["hurdle"], c["aum"], c["participation"])] = c
+    if full:
+        for c in full:
+            if c["clause"] == "catch_up 100%":
+                by.setdefault(("catch_up 100%", c["arm"]), {})[(c["hurdle"], c["aum"], c["participation"])] = c
+    of = lambda clause, a: by.get((clause, a), {})
+    total = lambda these, field, h: sum(c[field] for k, c in these.items() if k[0] == h)
+    count = lambda rows, field, clause, a, h: sum(c[field] for c in rows if c["clause"] == clause
+                                                   and c["arm"] == a and c["hurdle"] == h)
+    score = lambda rows, clause, a: {
+        pct(h): {"g_star": next((c["indifference_return"] for c in rows if c["clause"] == clause
+                                 and c["arm"] == a and c["hurdle"] == h), None),
+                 "algebra_yes": count(rows, "algebra_prefers_2_and_20", clause, a, h),
+                 "net_yes": count(rows, "investor_prefers_2_and_20", clause, a, h),
+                 "ties": sum(abs(c["investor_net_over_base"]) < 1.0 for c in rows if c["clause"] == clause
+                             and c["arm"] == a and c["hurdle"] == h),
+                 "bill_cheaper": count(rows, "bill_is_cheaper", clause, a, h),
+                 "of": sum(1 for c in rows if c["clause"] == clause and c["arm"] == a and c["hurdle"] == h)}
+        for h in hurdles}
+    all_clauses = (["catch_up 100%"] if full else []) + clauses
+    kept = {clause: {a: {pct(h): total(of(clause, a), "incentive", h) / 1e9 for h in hurdles}
+                     for a in arms} for clause in all_clauses}
+    charged = {clause: {a: {pct(h): total(of(clause, a), "incentive_paid", h) / 1e9 for h in hurdles}
+                        for a in arms} for clause in all_clauses}
+    # the lifetime finish and the cells past it, on the terminal arms
+    finish = {}
+    for clause in all_clauses:
+        for a in ("0-and-30, terminal", "2-and-20, terminal"):
+            for h in hurdles:
+                these = [c for k, c in of(clause, a).items() if k[0] == h and c["incentive_paid"] > 0]
+                over = [c for c in these if c["over_the_line"] > c["lifetime_catch_up_finish"]]
+                under = [c for c in these if c["over_the_line"] <= c["lifetime_catch_up_finish"]]
+                finish.setdefault(clause, {}).setdefault(a, {})[pct(h)] = {
+                    "charged": len(these), "over_the_finish": len(over),
+                    "returned_nothing_over_it": sum(c["clawback"] <= tol(c) for c in over),
+                    "returned_something_under_it": sum(c["clawback"] > tol(c) for c in under),
+                    "finish_over_capital": next((c["lifetime_catch_up_finish"] / c["aum"] for c in these), None)}
+    # the window: both schedules over the line and short of the finish
+    # under the terminal test, where the gap is (1 - c) of the slice
+    window = {}
+    for clause in all_clauses:
+        lo, hi = of(clause, "0-and-30, terminal"), of(clause, "2-and-20, terminal")
+        catch = _variant(clause)["catch"]
+        rows = []
+        for k, c in hi.items():
+            r = lo.get(k)
+            if r is None:
+                continue
+            if (0.0 < c["over_the_line"] <= c["lifetime_catch_up_finish"]
+                    and 0.0 < r["over_the_line"] <= r["lifetime_catch_up_finish"]):
+                gap = c["investor_net"] - r["investor_net"]
+                slice_gap = (1.0 - catch) * (c["over_the_line"] - r["over_the_line"])
+                rows.append({"hurdle": k[0], "aum": k[1], "participation": k[2],
+                             "over_the_line_0_and_30": r["over_the_line"], "over_the_line_2_and_20": c["over_the_line"],
+                             "investor_net_over_base": gap, "one_minus_catch_of_the_slice": slice_gap,
+                             "holds": abs(gap - slice_gap) < 1e-6 * max(abs(slice_gap), 1.0) + 1e-3,
+                             "both_bite": c["clawback"] > tol(c) and r["clawback"] > tol(r),
+                             "charges_under_the_cap_0_and_30": r["lifetime_cap"] - r["incentive"]})
+        window[clause] = {"cells": sorted(rows, key=lambda x: (x["hurdle"], x["aum"], x["participation"])),
+                          "count": len(rows), "holds": sum(x["holds"] for x in rows),
+                          "both_bite": sum(x["both_bite"] for x in rows),
+                          "holds_where_both_bite": sum(x["holds"] for x in rows if x["both_bite"])}
+    ties = {clause: {a: score(matched, clause, a) for a in two_arms} for clause in clauses}
+    if full_matched:
+        ties["catch_up 100%"] = {a: score(full_matched, "catch_up 100%", a) for a in two_arms}
+    same_pref = {clause: sum(s["net_yes"] for a in d.values() for s in a.values()) for clause, d in ties.items()}
+    same_ties = {clause: sum(s["ties"] for a in d.values() for s in a.values()) for clause, d in ties.items()}
+    same_of = {clause: sum(s["of"] for a in d.values() for s in a.values()) for clause, d in ties.items()}
+    charged_move = {clause: {a: {h: (charged[clause][a][h] / charged["catch_up 100%"][a][h] - 1.0)
+                                 if full and charged["catch_up 100%"][a][h] else None for h in charged[clause][a]}
+                             for a in arms} for clause in clauses}
+    kept_move = {clause: {a: {h: (kept[clause][a][h] / kept["catch_up 100%"][a][h] - 1.0)
+                              if full and kept["catch_up 100%"][a][h] else None for h in kept[clause][a]}
+                          for a in arms if "none" not in a} for clause in clauses}
+
+    # the escrow on the two clauses
+    eby = {}
+    for c in escrows:
+        eby.setdefault((c["clause"], c["arm"]), {})[(c["hurdle"], c["aum"], c["participation"])] = c
+    e_clauses = sorted({c["clause"] for c in escrows})
+    e_arms = [a for a in CLAUSE_ESCROW_ARMS if any(x["arm"] == a for x in escrows)]
+    eof = lambda clause, a: eby.get((clause, a), {})
+    escrow = {}
+    for clause in e_clauses:
+        cash, low, path, high = (eof(clause, a) for a in ("cash", "treasury 2%", "treasury path", "treasury 4%"))
+        charged_cells = [k for k, c in cash.items() if c["incentive_paid"] > 0]
+        d = {"charged_cells": len(charged_cells),
+             "kept_bn": {a: {pct(h): total(eof(clause, a), "incentive", h) / 1e9 for h in hurdles} for a in e_arms},
+             "returned_bn": {a: {pct(h): total(eof(clause, a), "clawback", h) / 1e9 for h in hurdles} for a in e_arms},
+             "bites": {a: {pct(h): sum(1 for k, c in eof(clause, a).items() if k[0] == h and c["clawback"] > tol(c))
+                           for h in hurdles} for a in e_arms},
+             "returns_everything_at_top": {a: sum(1 for k, c in eof(clause, a).items()
+                                                  if k[0] == top and c["returned_everything"]) for a in e_arms}}
+        if path and low and high:
+            between = [k for k in charged_cells if low[k]["escrow_value"] - tol(path[k]) <= path[k]["escrow_value"]
+                       <= high[k]["escrow_value"] + tol(path[k])]
+            d["path_between_the_flat_rows"] = len(between)
+            d["path_over_the_4pct_row"] = sum(1 for k in charged_cells
+                                              if path[k]["escrow_value"] > high[k]["escrow_value"] + tol(path[k]))
+            d["path_nearer_the_4pct_row"] = {pct(h): abs(d["kept_bn"]["treasury path"][pct(h)] - d["kept_bn"]["treasury 4%"][pct(h)])
+                                             < abs(d["kept_bn"]["treasury path"][pct(h)] - d["kept_bn"]["treasury 2%"][pct(h)])
+                                             for h in hurdles}
+            d["charged_years"] = sorted({y for k in charged_cells for y in path[k]["charged_years"]})
+            growth = sorted(path[k]["escrow_value"] / path[k]["incentive_paid"] - 1.0 for k in charged_cells)
+            d["path_growth_median"] = float(np.median(growth)) if growth else None
+            d["path_growth_range"] = [growth[0], growth[-1]] if growth else None
+        for a in e_arms:
+            if a == "cash":
+                continue
+            these = eof(clause, a)
+            keeps_all, keeps_all_of, keeps_perf, keeps_perf_of, more_than_cash, more_of = 0, 0, 0, 0, 0, 0
+            same_back, same_back_of, newly, newly_more, lifted = 0, 0, 0, 0, 0
+            for k in charged_cells:
+                mine, theirs = these[k], cash[k]
+                growth = mine["escrow_value"] - mine["incentive_paid"]
+                extra = mine["incentive"] - theirs["incentive"]
+                bit_cash, bit_mine = theirs["clawback"] > tol(theirs), mine["clawback"] > tol(mine)
+                if clause.startswith("catch_up"):
+                    short = lambda c: 0.0 < c["over_the_line"] <= c["lifetime_catch_up_finish"]
+                    if short(mine) and short(theirs) and bit_cash and bit_mine:
+                        keeps_all_of += 1
+                        keeps_all += abs(extra - growth) < tol(mine)
+                        same_back_of += 1
+                        same_back += abs(mine["clawback"] - theirs["clawback"]) < tol(mine)
+                else:
+                    # section 20's count: where both escrows keep something
+                    # and both tests bit
+                    if bit_cash and bit_mine and mine["incentive"] > 0 and theirs["incentive"] > 0:
+                        keeps_perf_of += 1
+                        keeps_perf += abs(extra - 0.30 * growth) < tol(mine)
+                    if bit_mine and not bit_cash:
+                        newly += 1
+                        newly_more += extra > tol(mine)
+                if mine["incentive"] > 0 and theirs["incentive"] > 0:
+                    more_of += 1
+                    more_than_cash += extra > tol(mine)
+                if theirs["returned_everything"] and not mine["returned_everything"]:
+                    lifted += 1
+            d.setdefault("manager_keeps_more_than_cash", {})[a] = [more_than_cash, more_of]
+            d.setdefault("lifted_over_the_line", {})[a] = lifted
+            if clause.startswith("catch_up"):
+                d.setdefault("manager_keeps_all_the_growth_short_of_the_finish", {})[a] = [keeps_all, keeps_all_of]
+                d.setdefault("investor_returned_the_cash_arms_dollars_short_of_the_finish", {})[a] = [same_back, same_back_of]
+            else:
+                d.setdefault("manager_keeps_perf_of_the_growth_where_both_bite", {})[a] = [keeps_perf, keeps_perf_of]
+                d.setdefault("newly_bites", {})[a] = [newly_more, newly]
+        escrow[clause] = d
+
+    v = {"catch_up_rates": {clause: _variant(clause)["catch"] for clause in clauses},
+         "against_plain_0_and_30": {clause: {a: score(plain, clause, a) for a in two_arms} for clause in clauses},
+         "against_the_same_document": ties,
+         "same_document_prefers_2_and_20": same_pref, "same_document_ties": same_ties,
+         "same_document_of": same_of,
+         "kept_bn": kept, "charged_bn": charged,
+         "charged_over_the_full_rate": charged_move, "kept_over_the_full_rate": kept_move,
+         "catch_up_finish": finish, "window": window,
+         "escrow": escrow}
+    v["predictions"] = _catch_up_rate_predictions(v, hurdles, bool(full))
+    return v
+
+
+def _catch_up_rate_predictions(v: dict, hurdles, with_full: bool) -> list[dict]:
+    """Each prediction of the two docstrings against the numbers, held or
+    failed, with what was measured."""
+    pct = lambda h: f"{h:.0%}"
+    hs = sorted(hurdles)
+    low, mid, top = pct(hs[0]), pct(hs[len(hs) // 2]), pct(hs[-1])
+    out = []
+    f80 = v["catch_up_finish"].get("catch_up 80%", {}).get("2-and-20, terminal", {})
+    f50 = v["catch_up_finish"].get("catch_up 50%", {}).get("2-and-20, terminal", {})
+    identity = all(d["returned_nothing_over_it"] == d["over_the_finish"]
+                   and d["returned_something_under_it"] == d["charged"] - d["over_the_finish"]
+                   for clause in v["catch_up_finish"].values() for arm in clause.values() for d in arm.values())
+    counts = (f80 and f50 and f80[low]["over_the_finish"] == 30 and f50[low]["over_the_finish"] == 30
+              and 8 <= f80[mid]["over_the_finish"] <= 12 and 3 <= f50[mid]["over_the_finish"] <= 8
+              and f80[top]["over_the_finish"] == 0 and f50[top]["over_the_finish"] == 0)
+    out.append({"prediction": f"2-and-20 terminal cells past the finish: {low} 30 at both rates, {mid} 8-12 at 80% and "
+                              f"3-8 at 50%, {top} none; nothing returned past it, something short of it",
+                "held": bool(identity and counts),
+                "measured": str({clause: {h: (d["over_the_finish"], d["charged"]) for h, d in arm.items()}
+                                 for clause, c in v["catch_up_finish"].items()
+                                 for a, arm in c.items() if a == "2-and-20, terminal"})
+                            + f" (past the finish, of charged); identity {'holds' if identity else 'fails'}"})
+    pref = {c: (v["same_document_prefers_2_and_20"][c], v["same_document_ties"][c], v["same_document_of"][c])
+            for c in CATCH_UP_RATE_CLAUSES if c in v["same_document_prefers_2_and_20"]}
+    out.append({"prediction": "against the same document the investor prefers 0-and-30 in 378 of 378 at 80% and at 50%, "
+                              "with no ties to the dollar",
+                "held": all(p == 0 and t == 0 for p, t, _ in pref.values()),
+                "measured": ", ".join(f"{c}: 2-and-20 preferred in {p} of {n}, {t} ties" for c, (p, t, n) in pref.items())})
+    w = v["window"]
+    out.append({"prediction": "the window (both schedules over the line, short of the finish) is 8+ cells at 80% and "
+                              "12+ at 50%, and the net gap in every one is (1 - c) of the slice to the dollar",
+                "held": (w.get("catch_up 80%", {}).get("count", 0) >= 8 and w.get("catch_up 50%", {}).get("count", 0) >= 12
+                         and all(d["holds"] == d["count"] for d in w.values())),
+                "measured": ", ".join(f"{c}: {d['count']} cells, identity in {d['holds']}" for c, d in w.items())})
+    cm, km = v["charged_over_the_full_rate"], v["kept_over_the_full_rate"]
+    if with_full:
+        charges_ok = (all(abs(x) < 0.05 for a in cm["catch_up 80%"].values() for x in a.values() if x is not None)
+                      and all(abs(x) < 0.20 for a in cm["catch_up 50%"].values() for x in a.values() if x is not None))
+        k80, k50 = km["catch_up 80%"]["2-and-20, terminal"][mid], km["catch_up 50%"]["2-and-20, terminal"][mid]
+        kept_ok = k80 is not None and k50 is not None and k80 <= -0.10 and k50 <= -0.25
+        worst = {c: max((abs(x) for a in cm[c].values() for x in a.values() if x is not None), default=0.0) for c in cm}
+        kept_text = (f"{k80:+.1%} and {k50:+.1%}" if kept_ok or (k80 is not None and k50 is not None)
+                     else "nothing at the full rate")
+        measured = (f"charges move at most {worst['catch_up 80%']:.1%} at 80% and {worst['catch_up 50%']:.1%} at 50%; "
+                    f"2-and-20 terminal keeps {kept_text} at {mid}")
+    else:
+        charges_ok = kept_ok = False
+        measured = "section 21's full-rate cells not given"
+    out.append({"prediction": f"the charges move under 5% at 80% and under 20% at 50% everywhere; the 2-and-20 terminal "
+                              f"arm keeps 10%+ less at {mid} at 80% and 25%+ less at 50%",
+                "held": bool(charges_ok and kept_ok), "measured": measured})
+    e = v["escrow"]
+    between_ok = all(d.get("path_between_the_flat_rows") == d["charged_cells"]
+                     and all(d.get("path_nearer_the_4pct_row", {"": False}).values()) for d in e.values())
+    out.append({"prediction": "the path is between the flat 2% and 4% rows in every charged cell of both clauses, nearer 4%",
+                "held": bool(e) and between_ok,
+                "measured": "; ".join(f"{c}: between in {d.get('path_between_the_flat_rows')} of {d['charged_cells']}, "
+                                      f"nearer 4% {d.get('path_nearer_the_4pct_row')}" for c, d in e.items())})
+    cu = e.get("cumulative", {})
+    bites = cu.get("bites", {})
+    newly = cu.get("newly_bites", {})
+    bites_ok = ("treasury path" in bites and "fund" in bites
+                and bites["treasury path"][low] >= 20 and bites["treasury path"][mid] >= 12
+                and bites["fund"][low] >= 30 and bites["fund"][mid] >= 20
+                and all(n[0] == n[1] for n in newly.values()))
+    out.append({"prediction": f"the escrow turns the compounding hurdle's clawback on: the path bites in 20+ cells at {low} "
+                              f"and 12+ at {mid}, the fund in 30+ and 20+, and every newly bitten cell still keeps more than cash",
+                "held": bool(bites_ok),
+                "measured": f"bites {bites}; newly bitten keeping more {newly}"})
+    ca = e.get("catch_up 100%", {})
+    keeps = ca.get("manager_keeps_all_the_growth_short_of_the_finish", {}).get("treasury path", [0, 0])
+    same = ca.get("investor_returned_the_cash_arms_dollars_short_of_the_finish", {}).get("treasury path", [0, 0])
+    lifted = ca.get("lifted_over_the_line", {}).get("treasury path")
+    out.append({"prediction": "under an unfinished catch-up the manager keeps 100% of the path's growth and the investor "
+                              f"gets the cash arm's dollars back, to the dollar, in every such cell; the path lifts 2-4 of the 25 at {top}",
+                "held": bool(ca) and keeps[0] == keeps[1] and same[0] == same[1] and keeps[1] > 0 and lifted is not None and 2 <= lifted <= 4,
+                "measured": f"keeps all the growth in {keeps[0]} of {keeps[1]}, cash arm's dollars back in {same[0]} of {same[1]}, "
+                            f"lifted {lifted}; everything returned at {top}: {ca.get('returns_everything_at_top')}"})
+    return out
+
+
+def print_catch_up_rates(cells: list[dict], escrows: list[dict], verdicts: dict) -> None:
+    aums = sorted({c["aum"] for c in cells})
+    rates = sorted({c["participation"] for c in cells})
+    hurdles = sorted({c["hurdle"] for c in cells})
+    mid = rates[len(rates) // 2]
+    v = verdicts
+    cell = {(c["clause"], c["arm"], c["hurdle"], c["aum"], c["participation"]): c for c in cells}
+    print(f"\n22. THE CATCH-UP AT 80% AND 50% UNDER THE CLAWBACK, AND THE ESCROW PATH ON THE OTHER TWO CLAUSES   "
+          f"at {mid:.0%} participation")
+    for clause in CATCH_UP_RATE_CLAUSES:
+        print(f"\n   {clause}, {hurdles[len(hurdles) // 2]:.0%} hurdle - the investor's decade net of fees, $m, and the "
+              f"manager's take, under each arm:")
+        print(f"\n{'AUM':>9} " + " ".join(f"{a:>20}" for a in SIGNING_ARMS))
+        h = hurdles[len(hurdles) // 2]
+        for aum in aums:
+            row = []
+            for a in SIGNING_ARMS:
+                c = cell.get((clause, a, h, aum, mid))
+                row.append(f"{'-':>20}" if c is None else
+                           f"{c['investor_net'] / 1e6:>10,.0f} {c['manager_take'] / 1e6:>8,.0f}")
+            print(f"{aum / 1e9:>7.1f}bn " + " ".join(row))
+    print("\n   The lifetime finish, as a share of the capital, and the charged cells past it on the terminal arms "
+          "(returned nothing past it / returned something short of it):")
+    print(f"\n{'clause':>14} {'arm':>20} " + " ".join(f"{h:>26}" for h in next(iter(v['catch_up_finish'].values()))['2-and-20, terminal']))
+    for clause, arms in v["catch_up_finish"].items():
+        for a, d in arms.items():
+            print(f"{clause:>14} {a:>20} " + " ".join(
+                f"{s['finish_over_capital'] or 0.0:>6.1%} {s['over_the_finish']:>3}/{s['charged']:<3} "
+                f"{s['returned_nothing_over_it']:>3}/{s['returned_something_under_it']:<3}" for s in d.values()))
+    print("\n   Two-and-twenty against plain zero-and-thirty and against the same document: g*, the algebra's "
+          "call, the cells of 42 the investor prefers two-and-twenty in on the net, the ties to the dollar, and the bill:")
+    print(f"\n{'clause':>14} {'arm':>20} {'against':>8} {'hurdle':>7} {'g*':>6} {'algebra':>8} {'net':>5} {'ties':>5} {'bill':>5} {'of':>3}")
+    for clause in v["against_the_same_document"]:
+        for label, table in (("plain", v["against_plain_0_and_30"].get(clause, {})),
+                             ("same", v["against_the_same_document"][clause])):
+            for a, rows in table.items():
+                for hh, s in rows.items():
+                    g = s["g_star"]
+                    g_text = "never" if g is None else ("any" if g <= 0 else f"{g:.1%}")
+                    print(f"{clause:>14} {a:>20} {label:>8} {hh:>7} {g_text:>6} {s['algebra_yes']:>8} "
+                          f"{s['net_yes']:>5} {s['ties']:>5} {s['bill_cheaper']:>5} {s['of']:>3}")
+    print("\n   Carry charged and kept across the surface, $bn, per rate:")
+    first = next(iter(v["kept_bn"].values()))
+    print(f"\n{'clause':>14} {'arm':>20} " + " ".join(f"{h:>15}" for h in first["0-and-30, none"]))
+    for clause, arms in v["kept_bn"].items():
+        for a, d in arms.items():
+            print(f"{clause:>14} {a:>20} " + " ".join(f"{v['charged_bn'][clause][a][h]:>7.2f} {k:>7.2f}" for h, k in d.items()))
+    print("\n   The window - both schedules over the line and short of the finish under the terminal test - and "
+          "the net gap against (1 - c) of the slice, $m:")
+    for clause, w in v["window"].items():
+        print(f"\n   {clause}: {w['count']} cells, the identity holds in {w['holds']}; the test bit on both sides in "
+              f"{w['both_bite']}, where it holds in {w['holds_where_both_bite']}")
+        for x in w["cells"]:
+            print(f"   {x['hurdle']:>4.0%} {x['aum'] / 1e9:>6.1f}bn {x['participation']:>4.0%}  over 0-30 "
+                  f"{x['over_the_line_0_and_30'] / 1e6:>9,.1f}  over 2-20 {x['over_the_line_2_and_20'] / 1e6:>9,.1f}  "
+                  f"gap {x['investor_net_over_base'] / 1e6:>9,.1f}  (1-c) x slice {x['one_minus_catch_of_the_slice'] / 1e6:>9,.1f}")
+    ecell = {(c["clause"], c["arm"], c["hurdle"], c["aum"], c["participation"]): c for c in escrows}
+    print("\n   The escrow on the compounding hurdle and the catch-up, zero-and-thirty, terminal test - what the "
+          "manager keeps, $m, and the escrow's growth, per arm:")
+    for clause, d in v["escrow"].items():
+        for h in hurdles:
+            print(f"\n   {clause}, {h:.0%} hurdle")
+            print(f"{'AUM':>9} " + " ".join(f"{a:>18}" for a in CLAUSE_ESCROW_ARMS))
+            for aum in aums:
+                row = []
+                for a in CLAUSE_ESCROW_ARMS:
+                    c = ecell.get((clause, a, h, aum, mid))
+                    if c is None or c["incentive_paid"] == 0.0:
+                        row.append(f"{'-':>18}")
+                    else:
+                        row.append(f"{c['incentive'] / 1e6:>9,.0f} {c['escrow_value'] / c['incentive_paid'] - 1:>+7.1%}")
+                print(f"{aum / 1e9:>7.1f}bn " + " ".join(row))
+        print(f"\n   {clause}: kept $bn { {a: {h: round(x, 2) for h, x in k.items()} for a, k in d['kept_bn'].items()} }")
+        print(f"   bites {d['bites']}; everything returned at the top hurdle {d['returns_everything_at_top']}; "
+              f"charged in {d.get('charged_years')}; path growth median {d.get('path_growth_median') or 0.0:.1%}, "
+              f"between the flat rows in {d.get('path_between_the_flat_rows')} of {d['charged_cells']}, "
+              f"over the 4% row in {d.get('path_over_the_4pct_row')}")
+        for key in ("manager_keeps_perf_of_the_growth_where_both_bite", "newly_bites",
+                    "manager_keeps_all_the_growth_short_of_the_finish",
+                    "investor_returned_the_cash_arms_dollars_short_of_the_finish",
+                    "manager_keeps_more_than_cash", "lifted_over_the_line"):
+            if key in d:
+                print(f"   {key}: {d[key]}")
+    print("\n   Predictions:")
+    for p in v["predictions"]:
+        print(f"   {'held' if p['held'] else 'FAILED':>6}  {p['prediction']}: {p['measured']}")
+
+
 # ---------- reporting ----------
 
 def print_cost_curves(rows: list[dict], cross: float | None, price: float,
@@ -4519,9 +5037,42 @@ def _sections(prices, opens, volumes, quick: bool) -> dict:
                 "fed_funds_by_year": dict(FED_FUNDS_BY_YEAR), "escrow_path_sweep": path,
                 "clause_signing_verdicts": verdicts}
 
+    def s22(have):
+        surface = need(have, "capacity_surface", 11)
+        if not all("year_ends" in r for r in surface):
+            raise SystemExit("section 11 in the results file predates the yearly curve: "
+                             "run `python fill_realism.py --section 11 --section 22`")
+        knees = need(have, "surface_knees", 11)
+        full = need(have, "clause_signing_sweep", 21)
+        full_matched = [c for c in need(have, "clause_signing_comparison", 21) if c["against"] != "0-and-30, plain"]
+        cells = catch_up_rate_sweep(surface, knees)
+        plain, matched = [], []
+        for clause in CATCH_UP_RATE_CLAUSES:
+            these = [c for c in cells if c["clause"] == clause]
+            plain += [{**c, "clause": clause} for c in signing_comparison(these, "0-and-30, plain")]
+            matched += [{**c, "clause": clause} for a in ("none", "terminal", "interim")
+                        for c in signing_comparison(these, f"0-and-30, {a}") if c["arm"].endswith(a)]
+        for c in plain + matched:
+            c["tie_to_the_dollar"] = abs(c["investor_net_over_base"]) < 1.0
+        escrows = clause_escrow_sweep(surface, knees)
+        verdicts = catch_up_rate_verdicts(cells, plain, matched, escrows, full, full_matched)
+        print_catch_up_rates(cells, escrows, verdicts)
+        # the file keeps each cell's totals, not its path, and not the rows
+        # section 21 already has (the plain arm, the cash escrow); the
+        # comparison against plain zero-and-thirty is in the verdicts as
+        # counts. The sweeps are arithmetic on section 11 and re-run in
+        # seconds
+        return {"catch_up_rate_clauses": list(CATCH_UP_RATE_CLAUSES),
+                "catch_up_rate_sweep": [_slim(c) for c in cells if c["arm"] != "0-and-30, plain"],
+                "catch_up_rate_comparison": [_slim(c, COMPARISON_KEYS) for c in matched],
+                "clause_escrow_arms": {k: [v[0], "path" if isinstance(v[1], dict) else v[1]]
+                                       for k, v in CLAUSE_ESCROW_ARMS.items()},
+                "clause_escrow_sweep": [_slim(c) for c in escrows if c["arm"] != "cash"],
+                "catch_up_rate_verdicts": verdicts}
+
     return {1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11,
             12: s12, 13: s13, 14: s14, 15: s15, 16: s16, 17: s17, 18: s18, 19: s19, 20: s20,
-            21: s21}
+            21: s21, 22: s22}
 
 
 def main() -> None:

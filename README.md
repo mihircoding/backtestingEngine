@@ -216,19 +216,38 @@ read on a NAV that has paid 2% for ten years. And the decade's rates
 were not 1.78% spread flat but nothing until 2022 and 5% after, so an
 escrow that waited through it is paid for the last three years whenever
 it went in: between the flat 2% and 4% rows in 112 cells of 112, nearer
-the 4%.
+the 4%. The nineteenth runs the catch-up at 80% and 50% under the
+clawback, and puts the escrow path on the compounding hurdle and the
+catch-up. The tie was the full rate's: short of the finish a rate c pays
+the investor the line plus (1 − c) of the slice over it, the slice is
+$2.5bn on the zero-and-thirty side of the $10bn fund and $1.2m on the
+two-and-twenty side, so no comparison ties at either rate, zero-and-thirty
+wins 378 of 378, and the two-and-twenty investor is paid the line
+whatever the rate. The charges along the way move under 4% and 16%, as
+section 17 said; the carry the lifetime test leaves moves 11% and 39%.
+And an escrow that earns is two different things under the two clauses:
+on the compounding hurdle its charges sit 3% to 10% under a cap that
+rises 30% of the growth while the escrow rises all of it, so the fed
+funds path turns the terminal test on in 35 cells of 35 at 2% where cash
+bit in 5, and the manager still keeps more; on the catch-up short of its
+finish the cap is the slice with the escrow in it, so the manager keeps
+100% of the growth to the dollar in 18 cells of 18 and the investor gets
+the cash arm's dollars back, and the one thing the growth does for the
+investor is lift four funds over an 8% line — to pay them exactly the
+line.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-481 tests.
+488 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 481 passed
+python -m pytest -q                 # 488 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
 python fill_realism.py --section 12   # re-run one section, keep the rest
 python fill_realism.py --section 21   # the clauses under the clawback at two-and-twenty
+python fill_realism.py --section 22   # the catch-up at 80% and 50%, and the escrow path on the other two clauses
 
 # the strategy side
 python run_backtest.py              # synthetic + SPY, writes engine_backtest.png

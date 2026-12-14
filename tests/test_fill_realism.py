@@ -763,7 +763,7 @@ def test_a_section_run_refuses_a_different_tape_but_not_a_rerounded_one():
 def test_a_section_that_prints_beside_an_earlier_one_says_so_when_it_is_missing(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 22))
+    assert list(sections) == list(range(1, 23))
     # section 9 prints against section 8's rows; with nothing on disk it has to stop
     with pytest.raises(SystemExit, match="section 8"):
         sections[9]({})
@@ -1215,7 +1215,7 @@ def test_the_comparison_reads_each_schedule_against_two_and_twenty_and_scores_th
 def test_section_15_walks_every_cell_at_every_schedule_and_needs_the_yearly_curve(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 22))
+    assert list(sections) == list(range(1, 23))
     with pytest.raises(SystemExit, match="section 11"):
         sections[15]({"bars": 2520})
     stale = {"capacity_surface": [{"aum": 1e9, "participation": 0.1, "final": 1.1e9,
@@ -2040,3 +2040,255 @@ def test_section_21_needs_section_20s_escrow_and_adds_keys_only(capsys):
     assert len(added["escrow_path_sweep"]) == 3 * len(col)
     assert "21. THE COMPOUNDING HURDLE" in out
     assert "Predictions:" in out and ("held" in out or "FAILED" in out)
+
+
+# ---------- 22. the catch-up at 80% and 50% under the clawback, and the escrow path on the other two clauses ----------
+
+from fill_realism import (CATCH_UP_RATE_CLAUSES, CLAUSE_ESCROW_ARMS, ESCROW_CLAUSES, catch_up_rate_sweep,
+                          catch_up_rate_verdicts, clause_escrow_sweep, lifetime_catch_up_finish)
+
+
+def test_the_lifetime_finish_moves_out_with_the_rate_and_the_cap_short_of_it_is_the_rate_times_the_slice():
+    # the lifetime catch-up at perf stops taking `catch` of every dollar
+    # over the line at perf x hurdle dollars / (catch - perf): a quarter
+    # of them at 20% and the full rate, a third at 80%, two thirds at 50%,
+    # and never at a rate the manager cannot catch up at
+    life = 1.05 ** 10
+    hurdle_dollars = 1e9 * (life - 1.0)
+    assert lifetime_catch_up_finish(1e9, life, 0.2, 1.0) == pytest.approx(hurdle_dollars / 4)
+    assert lifetime_catch_up_finish(1e9, life, 0.2, 0.8) == pytest.approx(hurdle_dollars / 3)
+    assert lifetime_catch_up_finish(1e9, life, 0.2, 0.5) == pytest.approx(hurdle_dollars * 2 / 3)
+    assert lifetime_catch_up_finish(1e9, life, 0.3, 0.5) == pytest.approx(hurdle_dollars * 1.5)
+    assert lifetime_catch_up_finish(1e9, life, 0.2, 0.2) == float("inf")
+    # nine up years and one loss at 8%, two-and-twenty, short of the
+    # finish at every rate: the cap is the rate times what stands over
+    # the line, the manager keeps exactly that, and the investor is paid
+    # the line plus the rest of the slice
+    near = _column([190e6] * 3 + [-200e6] + [190e6] * 6, aums=(1e9,), knee=1e9)
+    for catch in (1.0, 0.8, 0.5):
+        w = fund_walk(near, 1e9, None, 0.02, 0.2, hurdle=0.08, clawback="terminal", form="catch_up", catch=catch)
+        line = w["schedule"][-1]["lifetime_line"]
+        over = w["final_nav"] + w["incentive"] - line
+        assert 0.0 < over < lifetime_catch_up_finish(1e9, line / 1e9, 0.2, catch)
+        assert w["clawback"] > 0 and w["incentive"] == pytest.approx(catch * over)
+        assert w["final_nav"] == pytest.approx(line + (1.0 - catch) * over)
+    cells = catch_up_rate_sweep(near, [], hurdles=(0.08,))
+    for c in cells:
+        if c["arm"] == "2-and-20, terminal":
+            assert c["catch"] == _variant(c["clause"])["catch"]
+            assert c["lifetime_catch_up_finish"] == pytest.approx(
+                lifetime_catch_up_finish(1e9, c["lifetime_line"] / 1e9, 0.2, c["catch"]))
+            assert c["lifetime_cap"] == pytest.approx(c["catch"] * c["over_the_line"])
+
+
+def test_short_of_the_finish_the_gap_between_the_schedules_is_one_minus_the_rate_of_the_slice():
+    # section 21's tie: the same ten years at zero-and-thirty and at
+    # two-and-twenty, both over the 8% line and short of the finish, the
+    # investor paid the line under either. At 80% and 50% the investor is
+    # paid the line plus (1 - c) of what stands over it, the slice is
+    # bigger under the document with no 2% in it, and the gap between
+    # the two nets is (1 - c) of the difference in the slices to the
+    # dollar - and the tie is gone
+    col = _column([360e6] * 3 + [-720e6] + [360e6] * 6, aums=(1e9, 2e9), knee=2e9)
+    gaps = {}
+    for catch in (1.0, 0.8, 0.5):
+        walks = {s: fund_walk(col, 1e9, 2e9, *s, hurdle=0.08, clawback="terminal", form="catch_up", catch=catch)
+                 for s in ((0.0, 0.3), (0.02, 0.2))}
+        line = walks[(0.0, 0.3)]["schedule"][-1]["lifetime_line"]
+        over = {s: w["final_nav"] + w["incentive"] - line for s, w in walks.items()}
+        for (mgmt, perf), w in walks.items():
+            assert 0.0 < over[(mgmt, perf)] < lifetime_catch_up_finish(1e9, line / 1e9, perf, catch)
+            assert w["clawback"] > 0
+        gaps[catch] = walks[(0.02, 0.2)]["investor_net"] - walks[(0.0, 0.3)]["investor_net"]
+        assert gaps[catch] == pytest.approx((1.0 - catch) * (over[(0.02, 0.2)] - over[(0.0, 0.3)]), abs=1e-3)
+        assert over[(0.0, 0.3)] > over[(0.02, 0.2)] + 300e6
+    assert abs(gaps[1.0]) < 1e-3 and gaps[0.8] < -50e6 and gaps[0.5] < 2 * gaps[0.8]
+    # the sweep's window finds the cell at each rate, the identity in it,
+    # and no tie to the dollar at either rate short of the full one
+    knees = [{"participation": 0.1, "knee_aum": 2e9}]
+    cells = catch_up_rate_sweep(col, knees, hurdles=(0.08,))
+    matched = []
+    for clause in CATCH_UP_RATE_CLAUSES:
+        these = [c for c in cells if c["clause"] == clause]
+        matched += [{**c, "clause": clause} for c in signing_comparison(these, "0-and-30, terminal")
+                    if c["arm"] == "2-and-20, terminal"]
+    v = catch_up_rate_verdicts(cells, [], matched, [])
+    for clause, catch in (("catch_up 80%", 0.8), ("catch_up 50%", 0.5)):
+        w = v["window"][clause]
+        mine = [x for x in w["cells"] if x["aum"] == 1e9]
+        assert len(mine) == 1 and mine[0]["holds"] and mine[0]["both_bite"]
+        assert mine[0]["investor_net_over_base"] == pytest.approx(gaps[catch], abs=1e-3)
+        assert v["same_document_ties"][clause] == 0
+        assert v["same_document_prefers_2_and_20"][clause] == 0
+
+
+def test_the_escrows_growth_is_all_the_managers_under_an_unfinished_catch_up_and_the_investor_still_gets_the_line():
+    # the catch-up short of its finish caps the carry at everything over
+    # the line with the escrow's value put back, so a dollar the escrow
+    # earns is a dollar of cap: the manager keeps all of the growth, the
+    # investor gets exactly the dollars the cash escrow returned, and is
+    # paid the line under either escrow. Under the yearly hard hurdle
+    # (section 20) the same growth was split 30/70
+    near = _column([190e6] * 3 + [-200e6] + [190e6] * 6, aums=(1e9,), knee=1e9)
+    cash = fund_walk(near, 1e9, None, 0.0, 0.3, hurdle=0.08, clawback="terminal", form="catch_up")
+    bond = fund_walk(near, 1e9, None, 0.0, 0.3, hurdle=0.08, clawback="terminal", form="catch_up",
+                     escrow="treasury", escrow_rate=0.04)
+    line = cash["schedule"][-1]["lifetime_line"]
+    growth = bond["escrow_value"] - bond["incentive_paid"]
+    assert growth > 1e6 and cash["clawback"] > 0 and bond["clawback"] > 0
+    for w in (cash, bond):
+        assert 0.0 < w["final_nav"] + w["incentive"] - line < lifetime_catch_up_finish(1e9, line / 1e9, 0.3)
+        assert w["final_nav"] == pytest.approx(line)
+    assert bond["incentive"] == pytest.approx(cash["incentive"] + growth)
+    assert bond["clawback"] == pytest.approx(cash["clawback"])
+    hard_cash = fund_walk(near, 1e9, None, 0.0, 0.3, hurdle=0.08, clawback="terminal")
+    hard_bond = fund_walk(near, 1e9, None, 0.0, 0.3, hurdle=0.08, clawback="terminal", escrow="treasury", escrow_rate=0.04)
+    assert hard_bond["incentive"] == pytest.approx(hard_cash["incentive"] + 0.3 * (hard_bond["escrow_value"] - hard_bond["incentive_paid"]))
+    # and the sweep counts it
+    escrows = clause_escrow_sweep(near, [], hurdles=(0.08,), arms={"cash": ("cash", 0.0), "treasury 4%": ("treasury", 0.04)})
+    v = catch_up_rate_verdicts(catch_up_rate_sweep(near, [], hurdles=(0.08,)), [], [], escrows)
+    e = v["escrow"]["catch_up 100%"]
+    assert e["manager_keeps_all_the_growth_short_of_the_finish"]["treasury 4%"] == [1, 1]
+    assert e["investor_returned_the_cash_arms_dollars_short_of_the_finish"]["treasury 4%"] == [1, 1]
+
+
+def test_an_escrow_that_grows_turns_the_compounding_hurdles_clawback_on_and_the_manager_keeps_the_cap():
+    # -10% then five years of +15% on $1bn, 5% compounding hurdle,
+    # zero-and-thirty, terminal test. Section 21: after the first charge
+    # every charge is read over a line above the lifetime one, so the
+    # charges sit under the cap - here 4.4% under - and the cash test
+    # never bites. An escrow that grows g lifts its value by g and the
+    # cap by 30% of g; at 4% the 70% is less than the room and the
+    # manager keeps the charges and all the growth, at 8% it is more,
+    # the test bites, and he keeps the cash cap plus 30% of the growth -
+    # more than cash, less than the growth
+    col = _column([-100e6] + [150e6] * 5, aums=(1e9,), knee=1e9)
+    cash = fund_walk(col, 1e9, None, 0.0, 0.3, hurdle=0.05, clawback="terminal", cumulative=True)
+    cap = 0.3 * (cash["final_nav"] + cash["incentive"] - cash["schedule"][-1]["lifetime_line"])
+    room = cap - cash["incentive_paid"]
+    assert cash["clawback"] == 0.0 and 0.03 * cash["incentive_paid"] < room < 0.06 * cash["incentive_paid"]
+    low = fund_walk(col, 1e9, None, 0.0, 0.3, hurdle=0.05, clawback="terminal", cumulative=True,
+                    escrow="treasury", escrow_rate=0.04)
+    g_low = low["escrow_value"] - low["incentive_paid"]
+    assert 0.7 * g_low < room and low["clawback"] == 0.0
+    assert low["incentive"] == pytest.approx(cash["incentive_paid"] + g_low)
+    high = fund_walk(col, 1e9, None, 0.0, 0.3, hurdle=0.05, clawback="terminal", cumulative=True,
+                     escrow="treasury", escrow_rate=0.08)
+    g_high = high["escrow_value"] - high["incentive_paid"]
+    assert 0.7 * g_high > room and high["clawback"] > 0
+    assert high["incentive"] == pytest.approx(cap + 0.3 * g_high)
+    assert cash["incentive_paid"] < high["incentive"] < cash["incentive_paid"] + g_high
+    arms = {"cash": ("cash", 0.0), "treasury 4%": ("treasury", 0.04), "treasury path": ("treasury", 0.08)}
+    escrows = clause_escrow_sweep(col, [], hurdles=(0.05,), clauses=("cumulative",), arms=arms)
+    v = catch_up_rate_verdicts(catch_up_rate_sweep(col, [], hurdles=(0.05,)), [], [], escrows)
+    e = v["escrow"]["cumulative"]
+    assert e["bites"] == {"cash": {"5%": 0}, "treasury 4%": {"5%": 0}, "treasury path": {"5%": 1}}
+    assert e["newly_bites"]["treasury path"] == [1, 1] and e["newly_bites"]["treasury 4%"] == [0, 0]
+    assert e["manager_keeps_more_than_cash"]["treasury path"] == [1, 1]
+
+
+def test_the_rate_sweep_is_section_21s_sweep_at_each_rate_and_the_verdicts_score_a_hand_built_case_both_ways():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    cells = catch_up_rate_sweep(col, [], hurdles=(0.02, 0.05))
+    assert len(cells) == len(CATCH_UP_RATE_CLAUSES) * len(SIGNING_ARMS) * 2 * len(col)
+    assert {c["clause"] for c in cells} == set(CATCH_UP_RATE_CLAUSES)
+    # every field section 21 files, plus the rate and its own finish
+    theirs = clause_signing_sweep(col, [], hurdles=(0.02, 0.05), clauses=("catch_up 80%",))
+    mine = {(c["arm"], c["hurdle"], c["aum"]): c for c in cells if c["clause"] == "catch_up 80%"}
+    for t in theirs:
+        m = mine[(t["arm"], t["hurdle"], t["aum"])]
+        assert {k: v for k, v in m.items() if k not in ("catch", "lifetime_catch_up_finish")} == \
+            {k: v for k, v in t.items() if k != "lifetime_catch_up_finish"}
+        if t["hurdle_run"] > 0:
+            # section 21 filed the full rate's finish; at 80% it is further out
+            # by (1 - perf) / (0.8 - perf)
+            assert m["lifetime_catch_up_finish"] == pytest.approx(t["lifetime_catch_up_finish"] * (1 - m["perf"]) / (0.8 - m["perf"]))
+    escrows = clause_escrow_sweep(col, [], hurdles=(0.02, 0.05))
+    assert len(escrows) == len(ESCROW_CLAUSES) * len(CLAUSE_ESCROW_ARMS) * 2 * len(col)
+    assert all(c["mgmt"] == 0.0 and c["perf"] == 0.30 and c["clawback_clause"] == "terminal" for c in escrows)
+    assert all(c["lifetime_catch_up_finish"] is None for c in escrows if c["clause"] == "cumulative")
+    plain, matched = [], []
+    for clause in CATCH_UP_RATE_CLAUSES:
+        these = [c for c in cells if c["clause"] == clause]
+        plain += [{**c, "clause": clause} for c in signing_comparison(these, "0-and-30, plain")]
+        matched += [{**c, "clause": clause} for a in ("none", "terminal", "interim")
+                    for c in signing_comparison(these, f"0-and-30, {a}") if c["arm"].endswith(a)]
+    v = catch_up_rate_verdicts(cells, plain, matched, escrows)
+    assert set(v["kept_bn"]) == set(CATCH_UP_RATE_CLAUSES) and set(v["escrow"]) == set(ESCROW_CLAUSES)
+    assert len(v["predictions"]) == 7 and all(set(p) == {"prediction", "held", "measured"} for p in v["predictions"])
+    held = [p["held"] for p in v["predictions"]]
+    # without section 21's full-rate cells the charges cannot be scored,
+    # and the same-document comparison can: one fails, one holds
+    assert held[3] is False and "not given" in v["predictions"][3]["measured"]
+    assert held[1] is True and v["same_document_ties"] == {"catch_up 80%": 0, "catch_up 50%": 0}
+    # with them, the charges score against the full rate
+    full = clause_signing_sweep(col, [], hurdles=(0.02, 0.05), clauses=("catch_up 100%",))
+    v2 = catch_up_rate_verdicts(cells, plain, matched, escrows, full, [])
+    assert "not given" not in v2["predictions"][3]["measured"]
+    assert set(v2["kept_bn"]) == {"catch_up 100%", *CATCH_UP_RATE_CLAUSES}
+
+
+def test_section_22_needs_section_21_and_adds_keys_only(capsys):
+    prices, opens, volumes = _tape()
+    sections = _sections(prices, opens, volumes, quick=True)
+    col = _column([-100e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6])
+    with pytest.raises(SystemExit, match="section 21"):
+        sections[22]({"capacity_surface": col, "surface_knees": [], "bars": 2520})
+    have = {"capacity_surface": col, "surface_knees": [], "bars": 2520}
+    have.update(sections[20](have))
+    have.update(sections[21](have))
+    before = json.dumps(have, sort_keys=True, default=float)
+    added = sections[22](have)
+    out = capsys.readouterr().out
+    assert set(added) == {"catch_up_rate_clauses", "catch_up_rate_sweep", "catch_up_rate_comparison",
+                          "clause_escrow_arms", "clause_escrow_sweep", "catch_up_rate_verdicts"}
+    assert json.dumps(have, sort_keys=True, default=float) == before
+    # the file keeps totals per cell, not paths, and not the rows section 21 has
+    assert len(added["catch_up_rate_sweep"]) == 3 * len(CATCH_UP_RATE_CLAUSES) * (len(SIGNING_ARMS) - 1) * len(col)
+    assert len(added["catch_up_rate_comparison"]) == len(CATCH_UP_RATE_CLAUSES) * 3 * 3 * len(col)
+    assert len(added["clause_escrow_sweep"]) == 3 * len(ESCROW_CLAUSES) * (len(CLAUSE_ESCROW_ARMS) - 1) * len(col)
+    assert all("schedule" not in c and "charges_by_year" not in c and isinstance(c["charged_in"], str)
+               for c in added["catch_up_rate_sweep"] + added["clause_escrow_sweep"])
+    assert added["clause_escrow_arms"]["treasury path"] == ["treasury", "path"]
+    assert "22. THE CATCH-UP AT 80% AND 50%" in out
+    assert "Predictions:" in out and ("held" in out or "FAILED" in out)
+
+
+def test_the_results_file_still_has_section_21_to_the_digit_and_section_22_reproduces_from_it():
+    path = os.path.join(os.path.dirname(__file__), "..", "results", "fill_realism.json")
+    if not os.path.exists(path):
+        pytest.skip("results/fill_realism.json is not in the tree")
+    with open(path) as fh:
+        d = json.load(fh)
+    # section 21's numbers, as written in RESULTS.md: the $10bn fund at
+    # 20% and a 5% hurdle under the catch-up's terminal clawback, the
+    # path between the flat rows, and the 22 cells that stayed 22
+    cell = next(c for c in d["clause_signing_sweep"] if c["clause"] == "catch_up 100%"
+                and c["arm"] == "2-and-20, terminal" and c["hurdle"] == 0.05
+                and c["aum"] == 1e10 and c["participation"] == 0.2)
+    assert cell["investor_net"] == 6273560759.791517
+    assert cell["manager_take"] == 2067234913.60693
+    v21 = d["clause_signing_verdicts"]
+    assert v21["path_between_the_flat_rows"] == 112 and v21["path_charged_cells"] == 112
+    assert v21["path_returns_everything_at_top"] == 22
+    assert v21["catch_up_finish"]["5%"]["over_the_finish"] == 14
+    assert d["signing_verdicts"]["rebate_is_the_compounded_hurdle"] == 126
+    assert len(d["escrow_path_sweep"]) == 126 and len(d["clause_signing_sweep"]) == 1764
+    # section 22's keys, and one of its cells reproduced from the saved
+    # surface with the defaults
+    assert d["catch_up_rate_clauses"] == list(CATCH_UP_RATE_CLAUSES)
+    assert len(d["catch_up_rate_sweep"]) == 1512 and len(d["clause_escrow_sweep"]) == 1008
+    v22 = d["catch_up_rate_verdicts"]
+    assert v22["same_document_ties"] == {"catch_up 80%": 0, "catch_up 50%": 0, "catch_up 100%": 2}
+    assert v22["catch_up_finish"]["catch_up 80%"]["2-and-20, terminal"]["5%"]["over_the_finish"] == 10
+    assert v22["window"]["catch_up 50%"]["count"] == 15
+    saved = next(c for c in d["catch_up_rate_sweep"] if c["clause"] == "catch_up 50%"
+                 and c["arm"] == "0-and-30, terminal" and c["hurdle"] == 0.05
+                 and c["aum"] == 1e10 and c["participation"] == 0.2)
+    surface = [r for r in d["capacity_surface"] if r["participation"] == 0.2]
+    fresh = catch_up_rate_sweep(surface, d["surface_knees"], hurdles=(0.05,), clauses=("catch_up 50%",),
+                                arms={"0-and-30, terminal": SIGNING_ARMS["0-and-30, terminal"]})
+    mine = next(c for c in fresh if c["aum"] == 1e10)
+    assert mine["investor_net"] == saved["investor_net"]
+    assert mine["over_the_line"] == saved["over_the_line"]
+    assert mine["lifetime_catch_up_finish"] == saved["lifetime_catch_up_finish"]
