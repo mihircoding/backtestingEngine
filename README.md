@@ -267,6 +267,7 @@ python cancel_rate_study.py --part facts   # turn the cancel rate up; and the st
 python cancel_replace_study.py --part report   # let a cancel be a re-post, and keep the book at a busy touch
 python replace_share_study.py --part report    # sweep the re-post share where the book survives
 python replace_seed_study.py --part all        # the 0.15 dip on three times the seeds; the 0.30 cells split by the spread at entry
+python replace_decision_study.py --part all    # join or improve in the books that re-post; the 0.15 all-re-post cell on 135 seeds
 python latency_study.py             # what a 15us disadvantage costs a market maker
 python auction_study.py             # the opening auction, where the rules differ
 ```
@@ -362,6 +363,21 @@ the trade-to-cancel ratio still dips at the half share, so the dip is the
 pads and not the spread, while the held fill rate keeps two thirds of its
 rise with the share, because the spread at entry is one instant of the
 spread the order lives under.
+Section 15 lets the order under study do what every section since 12 said
+a real maker does in the 0.30 book, which is pay a tick to stand in front of
+the queue, and prices it against joining, with the melt and the re-posts
+both on. The tick buys the first print and the worst price: in the book
+where half the cancels re-post the improved quote fills in six events and is
+worth +0.57 ticks a quote, against +1.4 to +2.1 for joining 2,000 shares
+behind, because what reaches the queue is the sell that cleared it and in
+this book that sell's mid comes back; with every cancel a re-post the
+improver's markout is nothing and its value is the rebate, and the
+break-even runs from 155 shares in the empty book to 25,400 in the deep one.
+At 0.15 the re-posts do not move the decision - 18,500 to 19,100 shares
+against section 8's 17,600 - and the column's last cell, rerun on 135
+seeds, is 70% where 54 pairs had said 74%: a twelve-point step from the
+0.75 cell at 2.4 standard errors, where section 14 could not tell a step
+from a draw.
 
 ### The event-driven backtester
 

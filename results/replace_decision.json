@@ -1,0 +1,1042 @@
+{
+  "focus": 0.3,
+  "horizon": 1000,
+  "clean_stale": true,
+  "pads": [
+    0,
+    500,
+    2000,
+    8000,
+    30000
+  ],
+  "fees": "maker-taker",
+  "deep": [
+    5000,
+    20000
+  ],
+  "cells": {
+    "0.3_r0.0": {
+      "seeds": 90
+    },
+    "0.3_r0.5": {
+      "seeds": 90
+    },
+    "0.3_r0.75": {
+      "seeds": 90
+    },
+    "0.3_r1.0": {
+      "seeds": 90
+    },
+    "0.15_r0.75": {
+      "seeds": 45
+    },
+    "0.15_r1.0": {
+      "seeds": 135
+    }
+  },
+  "reproduced": {
+    "0.3_r0.0": {
+      "against": "results/cancel_replace.json",
+      "identical": true
+    },
+    "0.3_r0.5": {
+      "against": "results/replace_share.json",
+      "identical": true
+    },
+    "0.3_r0.75": {
+      "against": "results/replace_share.json",
+      "identical": true
+    },
+    "0.3_r1.0": {
+      "against": "results/cancel_replace.json",
+      "identical": true
+    },
+    "0.15_r0.75": {
+      "against": "results/replace_share.json",
+      "identical": true
+    },
+    "0.15_r1.0": {
+      "against": "results/cancel_replace.json",
+      "identical": true
+    }
+  },
+  "decision": {
+    "0.3_r0.0": {
+      "front_value": 2.032727272727308,
+      "front_n": 55,
+      "rows": [
+        {
+          "pad": 0,
+          "n": 55,
+          "median_ahead": 124,
+          "held_value": 2.0795090909090765,
+          "melt_value": 2.0795090909090765,
+          "held_fill_rate": 0.9636363636363636,
+          "melt_fill_rate": 0.9636363636363636
+        },
+        {
+          "pad": 500,
+          "n": 55,
+          "median_ahead": 624,
+          "held_value": 1.313527272727268,
+          "melt_value": 1.354545454545499,
+          "held_fill_rate": 0.9090909090909091,
+          "melt_fill_rate": 0.9090909090909091
+        },
+        {
+          "pad": 2000,
+          "n": 55,
+          "median_ahead": 2124,
+          "held_value": 2.2981818181819023,
+          "melt_value": 1.247709090909097,
+          "held_fill_rate": 0.7636363636363637,
+          "melt_fill_rate": 0.8727272727272727
+        },
+        {
+          "pad": 8000,
+          "n": 55,
+          "median_ahead": 8124,
+          "held_value": 0.056363636363595024,
+          "melt_value": 1.720000000000086,
+          "held_fill_rate": 0.05454545454545454,
+          "melt_fill_rate": 0.6909090909090909
+        },
+        {
+          "pad": 30000,
+          "n": 55,
+          "median_ahead": 30124,
+          "held_value": 0.0,
+          "melt_value": 0.0,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0
+        }
+      ],
+      "room": 55,
+      "books": 90,
+      "front_fill_rate": 0.9818181818181818,
+      "front_events": 7.037037037037037,
+      "front_edge": 1.6759259259259807,
+      "front_markout": 1.8703703703704062,
+      "breakeven_held": 154.53715967620064,
+      "breakeven_melt": 156.26494118824127
+    },
+    "0.3_r0.5": {
+      "front_value": 0.5714285714284842,
+      "front_n": 56,
+      "rows": [
+        {
+          "pad": 0,
+          "n": 56,
+          "median_ahead": 158,
+          "held_value": 1.4982142857142595,
+          "melt_value": 1.4982142857142595,
+          "held_fill_rate": 0.9285714285714286,
+          "melt_fill_rate": 0.9285714285714286
+        },
+        {
+          "pad": 500,
+          "n": 56,
+          "median_ahead": 658,
+          "held_value": 1.5571428571427994,
+          "melt_value": 1.655357142857224,
+          "held_fill_rate": 0.9107142857142857,
+          "melt_fill_rate": 0.9107142857142857
+        },
+        {
+          "pad": 2000,
+          "n": 56,
+          "median_ahead": 2158,
+          "held_value": 1.3910714285714927,
+          "melt_value": 2.1142857142858476,
+          "held_fill_rate": 0.75,
+          "melt_fill_rate": 0.8392857142857143
+        },
+        {
+          "pad": 8000,
+          "n": 56,
+          "median_ahead": 8158,
+          "held_value": 0.09285714285712865,
+          "melt_value": 0.6388392857142761,
+          "held_fill_rate": 0.10714285714285714,
+          "melt_fill_rate": 0.2857142857142857
+        },
+        {
+          "pad": 30000,
+          "n": 56,
+          "median_ahead": 30158,
+          "held_value": 0.0,
+          "melt_value": 0.0,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0
+        }
+      ],
+      "room": 56,
+      "books": 90,
+      "front_fill_rate": 0.9821428571428571,
+      "front_events": 6.0,
+      "front_edge": 0.8363636363635991,
+      "front_markout": 0.38181818181809296,
+      "breakeven_held": 5946.170563961957,
+      "breakeven_melt": 10479.453529003404
+    },
+    "0.3_r0.75": {
+      "front_value": 0.5902439024390507,
+      "front_n": 41,
+      "rows": [
+        {
+          "pad": 0,
+          "n": 41,
+          "median_ahead": 313,
+          "held_value": 1.2612682926827248,
+          "melt_value": 1.2612682926827248,
+          "held_fill_rate": 0.9512195121951219,
+          "melt_fill_rate": 0.9512195121951219
+        },
+        {
+          "pad": 500,
+          "n": 41,
+          "median_ahead": 813,
+          "held_value": 1.0999999999999308,
+          "melt_value": 1.2241951219512224,
+          "held_fill_rate": 0.926829268292683,
+          "melt_fill_rate": 0.9512195121951219
+        },
+        {
+          "pad": 2000,
+          "n": 41,
+          "median_ahead": 2313,
+          "held_value": 1.3829268292682346,
+          "melt_value": 1.6243902439025513,
+          "held_fill_rate": 0.8780487804878049,
+          "melt_fill_rate": 0.926829268292683
+        },
+        {
+          "pad": 8000,
+          "n": 41,
+          "median_ahead": 8313,
+          "held_value": 0.46097560975604346,
+          "melt_value": 0.46829268292672943,
+          "held_fill_rate": 0.2926829268292683,
+          "melt_fill_rate": 0.2682926829268293
+        },
+        {
+          "pad": 30000,
+          "n": 41,
+          "median_ahead": 30313,
+          "held_value": 0.0,
+          "melt_value": 0.0,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0
+        }
+      ],
+      "room": 41,
+      "books": 90,
+      "front_fill_rate": 1.0,
+      "front_events": 6.512195121951219,
+      "front_edge": 0.42682926829277995,
+      "front_markout": 0.3902439024390507,
+      "breakeven_held": 7471.7301587296315,
+      "breakeven_melt": 7680.088607594399
+    },
+    "0.3_r1.0": {
+      "front_value": 0.17368421052633973,
+      "front_n": 19,
+      "rows": [
+        {
+          "pad": 0,
+          "n": 19,
+          "median_ahead": 1383,
+          "held_value": 0.8473684210528558,
+          "melt_value": 0.8473684210528558,
+          "held_fill_rate": 0.9473684210526315,
+          "melt_fill_rate": 0.9473684210526315
+        },
+        {
+          "pad": 500,
+          "n": 19,
+          "median_ahead": 1883,
+          "held_value": 0.9789473684210824,
+          "melt_value": 1.0842105263158732,
+          "held_fill_rate": 0.9473684210526315,
+          "melt_fill_rate": 0.9473684210526315
+        },
+        {
+          "pad": 2000,
+          "n": 19,
+          "median_ahead": 3383,
+          "held_value": 0.9421052631578737,
+          "melt_value": 0.9684210526318332,
+          "held_fill_rate": 0.8947368421052632,
+          "melt_fill_rate": 0.8947368421052632
+        },
+        {
+          "pad": 8000,
+          "n": 19,
+          "median_ahead": 9383,
+          "held_value": 0.6347368421052787,
+          "melt_value": 0.5421052631579366,
+          "held_fill_rate": 0.47368421052631576,
+          "melt_fill_rate": 0.47368421052631576
+        },
+        {
+          "pad": 30000,
+          "n": 19,
+          "median_ahead": 31383,
+          "held_value": 0.0,
+          "melt_value": 0.0,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0
+        }
+      ],
+      "room": 19,
+      "books": 90,
+      "front_fill_rate": 1.0,
+      "front_events": 5.526315789473684,
+      "front_edge": 0.2105263157894318,
+      "front_markout": -0.026315789473660277,
+      "breakeven_held": 25363.09950248688,
+      "breakeven_melt": 24334.456310679183
+    },
+    "0.15_r0.75": {
+      "front_value": 0.5275862068967438,
+      "front_n": 29,
+      "rows": [
+        {
+          "pad": 0,
+          "n": 29,
+          "median_ahead": 333,
+          "held_value": 0.9586206896551371,
+          "melt_value": 0.9586206896551371,
+          "held_fill_rate": 0.8275862068965517,
+          "melt_fill_rate": 0.8275862068965517
+        },
+        {
+          "pad": 500,
+          "n": 29,
+          "median_ahead": 833,
+          "held_value": 0.9241379310344788,
+          "melt_value": 1.1137931034483934,
+          "held_fill_rate": 0.8275862068965517,
+          "melt_fill_rate": 0.8275862068965517
+        },
+        {
+          "pad": 2000,
+          "n": 29,
+          "median_ahead": 2333,
+          "held_value": 0.6413793103447805,
+          "melt_value": 0.9517241379309013,
+          "held_fill_rate": 0.7931034482758621,
+          "melt_fill_rate": 0.7931034482758621
+        },
+        {
+          "pad": 8000,
+          "n": 29,
+          "median_ahead": 8333,
+          "held_value": 1.0310344827587208,
+          "melt_value": 1.1172413793102194,
+          "held_fill_rate": 0.5862068965517241,
+          "melt_fill_rate": 0.5862068965517241
+        },
+        {
+          "pad": 30000,
+          "n": 29,
+          "median_ahead": 30333,
+          "held_value": 0.0,
+          "melt_value": 0.0,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0
+        }
+      ],
+      "room": 29,
+      "books": 45,
+      "front_fill_rate": 1.0,
+      "front_events": 3.6551724137931036,
+      "front_edge": 0.5172413793103644,
+      "front_markout": 0.32758620689674384,
+      "breakeven_held": 19075.474916384956,
+      "breakeven_melt": 19944.111111106162
+    },
+    "0.15_r1.0": {
+      "front_value": 0.48947368421039394,
+      "front_n": 76,
+      "rows": [
+        {
+          "pad": 0,
+          "n": 76,
+          "median_ahead": 387,
+          "held_value": 1.1197368421052676,
+          "melt_value": 1.1197368421052676,
+          "held_fill_rate": 0.8947368421052632,
+          "melt_fill_rate": 0.8947368421052632
+        },
+        {
+          "pad": 500,
+          "n": 76,
+          "median_ahead": 887,
+          "held_value": 1.0881578947368706,
+          "melt_value": 0.9960526315790035,
+          "held_fill_rate": 0.868421052631579,
+          "melt_fill_rate": 0.868421052631579
+        },
+        {
+          "pad": 2000,
+          "n": 76,
+          "median_ahead": 2387,
+          "held_value": 1.1407894736843593,
+          "melt_value": 1.0197368421052952,
+          "held_fill_rate": 0.868421052631579,
+          "melt_fill_rate": 0.8552631578947368
+        },
+        {
+          "pad": 8000,
+          "n": 76,
+          "median_ahead": 8387,
+          "held_value": 0.9056578947369457,
+          "melt_value": 1.0210526315789563,
+          "held_fill_rate": 0.6578947368421053,
+          "melt_fill_rate": 0.631578947368421
+        },
+        {
+          "pad": 30000,
+          "n": 76,
+          "median_ahead": 30387,
+          "held_value": 0.0,
+          "melt_value": 0.0,
+          "held_fill_rate": 0.0,
+          "melt_fill_rate": 0.0
+        }
+      ],
+      "room": 76,
+      "books": 135,
+      "front_fill_rate": 1.0,
+      "front_events": 5.315789473684211,
+      "front_edge": 0.4671052631577878,
+      "front_markout": 0.28947368421039393,
+      "breakeven_held": 18496.83582740542,
+      "breakeven_melt": 19840.608247425625
+    }
+  },
+  "buckets": {
+    "0.3_r0.0": [
+      {
+        "lo": 0,
+        "hi": 200,
+        "n": 57,
+        "median_ahead": 112,
+        "held_fill_rate": 0.9649122807017544,
+        "melt_fill_rate": 0.9649122807017544,
+        "held_events": 16.436363636363637,
+        "melt_events": 16.436363636363637,
+        "held_markout": 1.909090909090878,
+        "melt_markout": 1.909090909090878,
+        "held_adverse": 0.018181818181801646,
+        "melt_adverse": 0.018181818181801646,
+        "traded_share": 0.5754152823920266,
+        "cancelled_share": 0.4024916943521595,
+        "held_cancelled_share": 0.4024916943521595
+      },
+      {
+        "lo": 200,
+        "hi": 1000,
+        "n": 73,
+        "median_ahead": 612,
+        "held_fill_rate": 0.8904109589041096,
+        "melt_fill_rate": 0.9178082191780822,
+        "held_events": 100.92307692307692,
+        "melt_events": 58.791044776119406,
+        "held_markout": 2.5461538461537825,
+        "melt_markout": 2.5820895522387697,
+        "held_adverse": 0.30769230769220274,
+        "melt_adverse": 0.805970149253677,
+        "traded_share": 0.48592711329027394,
+        "cancelled_share": 0.4801518080241384,
+        "held_cancelled_share": 0.08908113714582057
+      },
+      {
+        "lo": 1000,
+        "hi": 5000,
+        "n": 65,
+        "median_ahead": 2124,
+        "held_fill_rate": 0.7230769230769231,
+        "melt_fill_rate": 0.8461538461538461,
+        "held_events": 368.74468085106383,
+        "melt_events": 142.76363636363635,
+        "held_markout": 3.1276595744681432,
+        "melt_markout": 1.5454545454545092,
+        "held_adverse": 1.4361702127660723,
+        "melt_adverse": 0.13636363636374488,
+        "traded_share": 0.4478549840183807,
+        "cancelled_share": 0.4852324039109668,
+        "held_cancelled_share": 0.02247573765501446
+      },
+      {
+        "lo": 5000,
+        "hi": 20000,
+        "n": 65,
+        "median_ahead": 8124,
+        "held_fill_rate": 0.046153846153846156,
+        "melt_fill_rate": 0.676923076923077,
+        "held_events": 879.0,
+        "melt_events": 463.47727272727275,
+        "held_markout": 0.8333333333325754,
+        "melt_markout": 2.4318181818182634,
+        "held_adverse": -0.8333333333335228,
+        "melt_adverse": 1.113636363636352,
+        "traded_share": 0.347526663396285,
+        "cancelled_share": 0.50091387595152,
+        "held_cancelled_share": 0.005873428654225327
+      },
+      {
+        "lo": 20000,
+        "hi": 1000000000,
+        "n": 65,
+        "median_ahead": 30124,
+        "held_fill_rate": 0.0,
+        "melt_fill_rate": 0.0,
+        "held_events": null,
+        "melt_events": null,
+        "held_markout": null,
+        "melt_markout": null,
+        "held_adverse": null,
+        "melt_adverse": null,
+        "traded_share": 0.18357575265415066,
+        "cancelled_share": 0.4192013058416085,
+        "held_cancelled_share": 0.0015837823951427269
+      }
+    ],
+    "0.3_r0.5": [
+      {
+        "lo": 0,
+        "hi": 200,
+        "n": 62,
+        "median_ahead": 95,
+        "held_fill_rate": 0.9354838709677419,
+        "melt_fill_rate": 0.9354838709677419,
+        "held_events": 13.275862068965518,
+        "melt_events": 13.275862068965518,
+        "held_markout": 0.6034482758620592,
+        "melt_markout": 0.6034482758620592,
+        "held_adverse": -0.3879310344827978,
+        "melt_adverse": -0.3879310344827978,
+        "traded_share": 0.7083188304907762,
+        "cancelled_share": 0.24730247128437174,
+        "held_cancelled_share": 0.24730247128437174
+      },
+      {
+        "lo": 200,
+        "hi": 1000,
+        "n": 110,
+        "median_ahead": 594,
+        "held_fill_rate": 0.9181818181818182,
+        "melt_fill_rate": 0.9454545454545454,
+        "held_events": 85.51485148514851,
+        "melt_events": 57.46153846153846,
+        "held_markout": 1.1782178217820916,
+        "melt_markout": 1.2596153846154279,
+        "held_adverse": 0.1386138613860829,
+        "melt_adverse": 0.10576923076927122,
+        "traded_share": 0.5598452486499557,
+        "cancelled_share": 0.4106875151124365,
+        "held_cancelled_share": 0.10913194164584508
+      },
+      {
+        "lo": 1000,
+        "hi": 5000,
+        "n": 98,
+        "median_ahead": 2137,
+        "held_fill_rate": 0.7959183673469388,
+        "melt_fill_rate": 0.8673469387755102,
+        "held_events": 296.6025641025641,
+        "melt_events": 205.16470588235293,
+        "held_markout": 1.705128205128367,
+        "melt_markout": 2.082352941176516,
+        "held_adverse": 0.22435897435913468,
+        "melt_adverse": 0.8882352941176083,
+        "traded_share": 0.42956489097007994,
+        "cancelled_share": 0.5135162450008903,
+        "held_cancelled_share": 0.049979065100319076
+      },
+      {
+        "lo": 5000,
+        "hi": 20000,
+        "n": 90,
+        "median_ahead": 8147,
+        "held_fill_rate": 0.15555555555555556,
+        "melt_fill_rate": 0.3888888888888889,
+        "held_events": 777.5714285714286,
+        "melt_events": 576.3428571428572,
+        "held_markout": 1.3571428571426378,
+        "melt_markout": 2.057142857142854,
+        "held_adverse": 0.17857142857126615,
+        "melt_adverse": 0.8857142857141704,
+        "traded_share": 0.19572073783751506,
+        "cancelled_share": 0.6202310899280185,
+        "held_cancelled_share": 0.008403270109763645
+      },
+      {
+        "lo": 20000,
+        "hi": 1000000000,
+        "n": 90,
+        "median_ahead": 30147,
+        "held_fill_rate": 0.0,
+        "melt_fill_rate": 0.0,
+        "held_events": null,
+        "melt_events": null,
+        "held_markout": null,
+        "melt_markout": null,
+        "held_adverse": null,
+        "melt_adverse": null,
+        "traded_share": 0.024913723804279652,
+        "cancelled_share": 0.40919099135176834,
+        "held_cancelled_share": 0.002279104965445353
+      }
+    ],
+    "0.3_r0.75": [
+      {
+        "lo": 0,
+        "hi": 200,
+        "n": 41,
+        "median_ahead": 78,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 15.560975609756097,
+        "melt_events": 15.560975609756097,
+        "held_markout": 0.14634146341457038,
+        "melt_markout": 0.14634146341457038,
+        "held_adverse": -0.5731707317073157,
+        "melt_adverse": -0.5731707317073157,
+        "traded_share": 0.8752941176470588,
+        "cancelled_share": 0.12470588235294118,
+        "held_cancelled_share": 0.12470588235294118
+      },
+      {
+        "lo": 200,
+        "hi": 1000,
+        "n": 106,
+        "median_ahead": 601,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 58.405660377358494,
+        "melt_events": 51.367924528301884,
+        "held_markout": 0.7358490566036674,
+        "melt_markout": 0.6839622641508576,
+        "held_adverse": -0.04245283018884173,
+        "melt_adverse": -0.12264150943409204,
+        "traded_share": 0.8014544170292007,
+        "cancelled_share": 0.1985455829707993,
+        "held_cancelled_share": 0.07822708811583966
+      },
+      {
+        "lo": 1000,
+        "hi": 5000,
+        "n": 120,
+        "median_ahead": 2178,
+        "held_fill_rate": 0.9166666666666666,
+        "melt_fill_rate": 0.9666666666666667,
+        "held_events": 276.08181818181816,
+        "melt_events": 252.2155172413793,
+        "held_markout": 1.145454545454421,
+        "melt_markout": 1.2499999999999534,
+        "held_adverse": 0.1954545454545227,
+        "melt_adverse": 0.323275862068941,
+        "traded_share": 0.5908336558211532,
+        "cancelled_share": 0.3872309707379514,
+        "held_cancelled_share": 0.08015806864525347
+      },
+      {
+        "lo": 5000,
+        "hi": 20000,
+        "n": 93,
+        "median_ahead": 8214,
+        "held_fill_rate": 0.43010752688172044,
+        "melt_fill_rate": 0.43010752688172044,
+        "held_events": 721.75,
+        "melt_events": 586.1,
+        "held_markout": 0.9749999999999659,
+        "melt_markout": 1.1874999999998082,
+        "held_adverse": 0.0999999999999801,
+        "melt_adverse": 0.3374999999997996,
+        "traded_share": 0.2839147311485842,
+        "cancelled_share": 0.5758141902640789,
+        "held_cancelled_share": 0.03482532612153993
+      },
+      {
+        "lo": 20000,
+        "hi": 1000000000,
+        "n": 90,
+        "median_ahead": 30224,
+        "held_fill_rate": 0.0,
+        "melt_fill_rate": 0.0,
+        "held_events": null,
+        "melt_events": null,
+        "held_markout": null,
+        "melt_markout": null,
+        "held_adverse": null,
+        "melt_adverse": null,
+        "traded_share": 0.03284263328550609,
+        "cancelled_share": 0.3920451998485369,
+        "held_cancelled_share": 0.004943323433809431
+      }
+    ],
+    "0.3_r1.0": [
+      {
+        "lo": 0,
+        "hi": 200,
+        "n": 29,
+        "median_ahead": 126,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 11.275862068965518,
+        "melt_events": 11.275862068965518,
+        "held_markout": -1.4700884188140004e-13,
+        "melt_markout": -1.4700884188140004e-13,
+        "held_adverse": -0.5344827586208406,
+        "melt_adverse": -0.5344827586208406,
+        "traded_share": 0.9832543443917852,
+        "cancelled_share": 0.016745655608214848,
+        "held_cancelled_share": 0.016745655608214848
+      },
+      {
+        "lo": 200,
+        "hi": 1000,
+        "n": 81,
+        "median_ahead": 627,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 47.592592592592595,
+        "melt_events": 45.32098765432099,
+        "held_markout": 0.31481481481486184,
+        "melt_markout": 0.3950617283950884,
+        "held_adverse": -0.24691358024686447,
+        "melt_adverse": -0.15432098765430344,
+        "traded_share": 0.9049447424020803,
+        "cancelled_share": 0.09505525759791972,
+        "held_cancelled_share": 0.0366081586218105
+      },
+      {
+        "lo": 1000,
+        "hi": 5000,
+        "n": 134,
+        "median_ahead": 2218,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 187.53731343283582,
+        "melt_events": 188.28358208955223,
+        "held_markout": 0.7798507462685944,
+        "melt_markout": 0.7835820895522473,
+        "held_adverse": 0.08582089552239484,
+        "melt_adverse": 0.09328358208961587,
+        "traded_share": 0.8274859801348234,
+        "cancelled_share": 0.17251401986517653,
+        "held_cancelled_share": 0.07429380001898922
+      },
+      {
+        "lo": 5000,
+        "hi": 20000,
+        "n": 116,
+        "median_ahead": 8353,
+        "held_fill_rate": 0.7155172413793104,
+        "melt_fill_rate": 0.7327586206896551,
+        "held_events": 641.0602409638554,
+        "melt_events": 565.7764705882353,
+        "held_markout": 0.9457831325300822,
+        "melt_markout": 1.00000000000001,
+        "held_adverse": 0.271084337349288,
+        "melt_adverse": 0.31764705882347455,
+        "traded_share": 0.5796523785902561,
+        "cancelled_share": 0.3435752288134769,
+        "held_cancelled_share": 0.07577640959800803
+      },
+      {
+        "lo": 20000,
+        "hi": 1000000000,
+        "n": 90,
+        "median_ahead": 30442,
+        "held_fill_rate": 0.0,
+        "melt_fill_rate": 0.0,
+        "held_events": null,
+        "melt_events": null,
+        "held_markout": null,
+        "melt_markout": null,
+        "held_adverse": null,
+        "melt_adverse": null,
+        "traded_share": 0.12023882038923746,
+        "cancelled_share": 0.32171280107831457,
+        "held_cancelled_share": 0.009236353691433686
+      }
+    ],
+    "0.15_r0.75": [
+      {
+        "lo": 0,
+        "hi": 200,
+        "n": 17,
+        "median_ahead": 104,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 7.9411764705882355,
+        "melt_events": 7.9411764705882355,
+        "held_markout": 0.6176470588233857,
+        "melt_markout": 0.6176470588233857,
+        "held_adverse": 0.08823529411748321,
+        "melt_adverse": 0.08823529411748321,
+        "traded_share": 1.0,
+        "cancelled_share": 0.0,
+        "held_cancelled_share": 0.0
+      },
+      {
+        "lo": 200,
+        "hi": 1000,
+        "n": 50,
+        "median_ahead": 645,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 61.0,
+        "melt_events": 60.32,
+        "held_markout": 0.7099999999999227,
+        "melt_markout": 0.6999999999999602,
+        "held_adverse": -0.14000000000010004,
+        "melt_adverse": -0.17000000000010118,
+        "traded_share": 0.9465639171661434,
+        "cancelled_share": 0.0534360828338566,
+        "held_cancelled_share": 0.023308914470554658
+      },
+      {
+        "lo": 1000,
+        "hi": 5000,
+        "n": 50,
+        "median_ahead": 2226,
+        "held_fill_rate": 0.98,
+        "melt_fill_rate": 0.98,
+        "held_events": 194.91836734693877,
+        "melt_events": 178.91836734693877,
+        "held_markout": 0.6938775510204441,
+        "melt_markout": 1.0918367346938707,
+        "held_adverse": -0.3367346938776218,
+        "melt_adverse": 0.06122448979574668,
+        "traded_share": 0.9085576378033907,
+        "cancelled_share": 0.08383290104265077,
+        "held_cancelled_share": 0.02027758214954395
+      },
+      {
+        "lo": 5000,
+        "hi": 20000,
+        "n": 62,
+        "median_ahead": 8418,
+        "held_fill_rate": 0.5483870967741935,
+        "melt_fill_rate": 0.5645161290322581,
+        "held_events": 606.2941176470588,
+        "melt_events": 582.1714285714286,
+        "held_markout": 1.3088235294117447,
+        "melt_markout": 1.5571428571425372,
+        "held_adverse": 0.5147058823529328,
+        "melt_adverse": 0.7285714285711313,
+        "traded_share": 0.5453131406696913,
+        "cancelled_share": 0.1839633995521226,
+        "held_cancelled_share": 0.07487753093059893
+      },
+      {
+        "lo": 20000,
+        "hi": 1000000000,
+        "n": 46,
+        "median_ahead": 30321,
+        "held_fill_rate": 0.0,
+        "melt_fill_rate": 0.0,
+        "held_events": null,
+        "melt_events": null,
+        "held_markout": null,
+        "melt_markout": null,
+        "held_adverse": null,
+        "melt_adverse": null,
+        "traded_share": 0.21329322792999608,
+        "cancelled_share": 0.1759735105376855,
+        "held_cancelled_share": 0.011611591972195183
+      }
+    ],
+    "0.15_r1.0": [
+      {
+        "lo": 0,
+        "hi": 200,
+        "n": 51,
+        "median_ahead": 84,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 10.509803921568627,
+        "melt_events": 10.509803921568627,
+        "held_markout": 0.26470588235270043,
+        "melt_markout": 0.26470588235270043,
+        "held_adverse": -0.36274509803969385,
+        "melt_adverse": -0.36274509803969385,
+        "traded_share": 0.9891058581706064,
+        "cancelled_share": 0.010894141829393628,
+        "held_cancelled_share": 0.010894141829393628
+      },
+      {
+        "lo": 200,
+        "hi": 1000,
+        "n": 133,
+        "median_ahead": 603,
+        "held_fill_rate": 1.0,
+        "melt_fill_rate": 1.0,
+        "held_events": 49.81203007518797,
+        "melt_events": 49.86466165413534,
+        "held_markout": 0.563909774436197,
+        "melt_markout": 0.5263157894737184,
+        "held_adverse": -0.22180451127821815,
+        "melt_adverse": -0.2706766917294297,
+        "traded_share": 0.9771187830320766,
+        "cancelled_share": 0.02288121696792341,
+        "held_cancelled_share": 0.006622182419051704
+      },
+      {
+        "lo": 1000,
+        "hi": 5000,
+        "n": 163,
+        "median_ahead": 2181,
+        "held_fill_rate": 0.9938650306748467,
+        "melt_fill_rate": 0.9938650306748467,
+        "held_events": 195.320987654321,
+        "melt_events": 201.6604938271605,
+        "held_markout": 0.9660493827160743,
+        "melt_markout": 0.9845679012345496,
+        "held_adverse": 0.06790123456784825,
+        "melt_adverse": 0.08950617283937214,
+        "traded_share": 0.9449412683678464,
+        "cancelled_share": 0.05472702029591861,
+        "held_cancelled_share": 0.01851430772646655
+      },
+      {
+        "lo": 5000,
+        "hi": 20000,
+        "n": 179,
+        "median_ahead": 8244,
+        "held_fill_rate": 0.6983240223463687,
+        "melt_fill_rate": 0.6759776536312849,
+        "held_events": 628.528,
+        "melt_events": 600.1404958677685,
+        "held_markout": 1.1840000000001054,
+        "melt_markout": 1.3181818181819112,
+        "held_adverse": 0.2640000000000214,
+        "melt_adverse": 0.44628099173554237,
+        "traded_share": 0.6705618074339399,
+        "cancelled_share": 0.15401961417858318,
+        "held_cancelled_share": 0.05627367533518582
+      },
+      {
+        "lo": 20000,
+        "hi": 1000000000,
+        "n": 149,
+        "median_ahead": 30264,
+        "held_fill_rate": 0.0,
+        "melt_fill_rate": 0.0,
+        "held_events": null,
+        "melt_events": null,
+        "held_markout": null,
+        "melt_markout": null,
+        "held_adverse": null,
+        "melt_adverse": null,
+        "traded_share": 0.22984453657123832,
+        "cancelled_share": 0.15349465264199508,
+        "held_cancelled_share": 0.01955913906346366
+      }
+    ]
+  },
+  "rerun_0.15_all": {
+    "first": {
+      "n": 54,
+      "held_fill_rate": 0.7407407407407407,
+      "se": 0.05963529525180839,
+      "held_markout": 1.1125000000001606,
+      "melt_fill_rate": 0.7222222222222222
+    },
+    "new": {
+      "n": 125,
+      "held_fill_rate": 0.68,
+      "se": 0.041722895393296947,
+      "held_markout": 1.217647058823609,
+      "melt_fill_rate": 0.656
+    },
+    "all": {
+      "n": 179,
+      "held_fill_rate": 0.6983240223463687,
+      "se": 0.03430617826015654,
+      "held_markout": 1.1840000000001054,
+      "melt_fill_rate": 0.6759776536312849
+    },
+    "r0.75": {
+      "lo": 5000,
+      "hi": 20000,
+      "n": 172,
+      "held_fill_rate": 0.5755813953488372,
+      "held_se": 0.03768654783417673,
+      "melt_fill_rate": 0.5930232558139535,
+      "melt_se": 0.03745902209746903,
+      "traded_share": 0.5773903419617007,
+      "cancelled_share": 0.18501873259916432,
+      "ratio": 3.1207128805308257
+    },
+    "step_se": 0.05096263096108097,
+    "deep_by_cell": {
+      "0.3_r0.0": {
+        "held_fill_rate": 0.046153846153846156,
+        "deep_markout": 0.8333333333325754
+      },
+      "0.3_r0.5": {
+        "held_fill_rate": 0.15555555555555556,
+        "deep_markout": 1.3571428571426378
+      },
+      "0.3_r0.75": {
+        "held_fill_rate": 0.43010752688172044,
+        "deep_markout": 0.9749999999999659
+      },
+      "0.3_r1.0": {
+        "held_fill_rate": 0.7155172413793104,
+        "deep_markout": 0.9457831325300822
+      },
+      "0.15_r0.75": {
+        "held_fill_rate": 0.5483870967741935,
+        "deep_markout": 1.3088235294117447
+      },
+      "0.15_r1.0": {
+        "held_fill_rate": 0.6983240223463687,
+        "deep_markout": 1.1840000000001054
+      }
+    }
+  },
+  "verdicts": [
+    {
+      "claim": "room to improve falls with the share at 0.30: 80+ of 90 at none, 50-75 at the half, 25-55 at 0.75, under 25 at all; under 60 of 135 at 0.15 with every cancel a re-post",
+      "measured": "0.30: {0.0: 55, 0.5: 56, 0.75: 41, 1.0: 19}; 0.15 all: 76 of 135",
+      "held": false
+    },
+    {
+      "claim": "the improved quote fills in at least 85% of the books with room in every cell, and is worth +0.5 to +1.5 ticks per quote in every cell",
+      "measured": "fill {'(0.3, 0.0)': 0.98, '(0.3, 0.5)': 0.98, '(0.3, 0.75)': 1.0, '(0.3, 1.0)': 1.0, '(0.15, 0.75)': 1.0, '(0.15, 1.0)': 1.0}; value {'(0.3, 0.0)': 2.03, '(0.3, 0.5)': 0.57, '(0.3, 0.75)': 0.59, '(0.3, 1.0)': 0.17, '(0.15, 0.75)': 0.53, '(0.15, 1.0)': 0.49}",
+      "held": false
+    },
+    {
+      "claim": "held break-even under 5,000 shares at 0.30 none, half and 0.75, lowest at none",
+      "measured": "held break-evens at none, half, 0.75: ['155', '5,946', '7,472']",
+      "held": false
+    },
+    {
+      "claim": "melting break-even at least 2,000 shares over the held one at none and at the half, and within 1,000 of it at 0.75",
+      "measured": "0.0: melt 156, held 155; 0.5: melt 10,479, held 5,946; 0.75: melt 7,680, held 7,472",
+      "held": false
+    },
+    {
+      "claim": "at 0.30 with every cancel a re-post the held break-even is between 10,000 and 25,000 shares",
+      "measured": "25,363 on 19 books",
+      "held": false
+    },
+    {
+      "claim": "the 0.15 all cell on 135 seeds is 62-70% held from 5,000 back, the step from the 0.75 cell is 4-12 points, and the 90 new seeds are under 72%",
+      "measured": "all 69.8% \u00b1 3.4% on 179 pairs (first 45 seeds 74.1%, new 68.0%); step from 0.75's 57.6%: +12.3%",
+      "held": false
+    },
+    {
+      "claim": "the improved quote's markout is positive in every cell, and so is the deep held markout wherever that bucket fills",
+      "measured": "front {'(0.3, 0.0)': 1.87, '(0.3, 0.5)': 0.38, '(0.3, 0.75)': 0.39, '(0.3, 1.0)': -0.03, '(0.15, 0.75)': 0.33, '(0.15, 1.0)': 0.29}; deep held {'0.3_r0.0': 0.83, '0.3_r0.5': 1.36, '0.3_r0.75': 0.97, '0.3_r1.0': 0.95, '0.15_r0.75': 1.31, '0.15_r1.0': 1.18}",
+      "held": false
+    }
+  ]
+}
