@@ -1836,7 +1836,12 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
     management fee, and `form` is what happens when it does - see
     hurdle_incentive(). At 0 all three forms are the plain fifth above the
     mark that sections 13-15 charged. The hurdle is the year's, not a
-    running one: a year that does not clear it is not owed it later.
+    running one: a year that does not clear it is not owed it later. Like
+    `escrow_rate`, it can also be a table by calendar year ({"2015":
+    0.0013, ...}): the line is then that year's rate in that year, which is
+    what a document that floats the hurdle to the treasury rate does, and
+    the lifetime line compounds through the table the same way. A year the
+    table does not name is an error, for the reason given under `escrow`.
 
     `cumulative` makes it a running one. The hurdle then compounds from the
     NAV the last fee was charged on (or the start) for every year since,
@@ -1893,6 +1898,7 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
     if escrow not in ("cash", "fund", "treasury"):
         raise ValueError(f"no escrow {escrow!r}; one of cash, fund, treasury")
     by_year = escrow_rate if isinstance(escrow_rate, dict) else None
+    hurdle_by_year = hurdle if isinstance(hurdle, dict) else None
     interim = clawback == "interim"
     nav = mark = start
     hurdle_line = start          # the cumulative hurdle's level, compounding until charged
@@ -1910,7 +1916,13 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
         fee = mgmt * nav * bars / bars_per_year
         pre = nav + gain - fee
         excess = max(pre - mark, 0.0)
-        rate = hurdle * bars / bars_per_year
+        if hurdle_by_year is not None:
+            if date[:4] not in hurdle_by_year:
+                raise ValueError(f"no hurdle for {date[:4]}; the table has {sorted(hurdle_by_year)}")
+            this_hurdle = hurdle_by_year[date[:4]]
+        else:
+            this_hurdle = hurdle
+        rate = this_hurdle * bars / bars_per_year
         if cumulative and rate > 0.0:
             # the hurdle line compounds every year from the NAV the last fee
             # was charged on, this year's rate included. Written as a rate
@@ -1946,7 +1958,7 @@ def fund_walk(column: list[dict], start: float, knee: float | None,
             this_year = by_year[date[:4]] if by_year is not None else escrow_rate
             escrowed *= 1.0 + this_year * bars / bars_per_year
         escrowed += incentive
-        life *= 1.0 + hurdle * bars / bars_per_year
+        life *= 1.0 + this_hurdle * bars / bars_per_year
         back = 0.0
         if interim and escrowed > 0.0:
             cap = hurdle_incentive(nav + escrowed, start, perf, life - 1.0, form, catch)
@@ -4567,6 +4579,626 @@ def print_catch_up_rates(cells: list[dict], escrows: list[dict], verdicts: dict)
         print(f"   {'held' if p['held'] else 'FAILED':>6}  {p['prediction']}: {p['measured']}")
 
 
+STACKED_RATE_CLAUSES = ("cumulative catch_up 100%", "cumulative catch_up 80%", "cumulative catch_up 50%")
+FLOATING_CLAUSES = ("hard", "cumulative", "catch_up 100%")
+FED_FUNDS_DECADE_MEAN = float(np.mean(list(FED_FUNDS_BY_YEAR.values())))
+HURDLE_LINES = {
+    # name: the hurdle the walk runs at - the decade's fed funds by year,
+    # the same decade spread flat, and the flat 2% of sections 16-22, which
+    # is in the file already and is rerun here so the harness is checked
+    # against it before anything new is read
+    "path": FED_FUNDS_BY_YEAR,
+    "flat mean": FED_FUNDS_DECADE_MEAN,
+    "flat 2%": 0.02,
+}
+FLOATING_KEYS = CELL_KEYS + ("line",)
+
+
+def stacked_rate_sweep(rows: list[dict], knees: list[dict], hurdles=(0.02, 0.05, 0.08),
+                       clauses=STACKED_RATE_CLAUSES, arms=SIGNING_ARMS) -> list[dict]:
+    """Section 21's seven arms under the stacked clause of section 18 - the
+    compounding hurdle with the catch-up on top of it - at the full rate,
+    80% and 50%.
+
+    Section 18 ran the stacked clause at all three rates, at zero-and-thirty
+    with and without the terminal clawback, and section 19 ran it at
+    two-and-twenty at the full rate. What has not been run is the stacked
+    clause under the signing arms - the interim test, both schedules, the
+    scores against plain zero-and-thirty and against the same document -
+    at any rate, and section 22's question, what a rate under the full one
+    does to the tie, at the one clause whose line compounds. The
+    zero-and-thirty arms with no clawback and with the terminal one are
+    section 18's rows and are checked against its file to the dollar before
+    anything else is read.
+
+    Predictions, written first.
+
+    THE RATE CHANGES THE SIZE OF A CHARGE AND NOT WHETHER THERE IS ONE.
+    Section 18's stacking argument: the catch-up acts above the line and
+    the line is the compounding hurdle's whatever the rate, so a lower rate
+    takes less in a year that does not finish and leaves a higher NAV, and
+    the mark with it, but on this tape the years that charge are years the
+    fund stands far over its line. So the stacked clause at 80% and at 50%
+    charges exactly the years it charges at the full rate in all but ten
+    of the 756 hurdled cells at each rate (six arms, three hurdles, 42
+    cells), on both schedules.
+
+    THE TIE IS THE FULL RATE'S HERE TOO. Short of the lifetime finish the
+    cap at the full rate is everything over the line under either
+    schedule, so in every window cell - both schedules over the line and
+    short of the finish under the terminal test - where the test bites on
+    both sides, the two documents tie on the net to the dollar at the full
+    rate, and there are at least two such cells; at 80% and 50% there are
+    no ties, the investor prefers zero-and-thirty against the same document
+    in 378 of 378 at each rate, and in every window cell the gap is (1 - c)
+    of the slice to the dollar.
+
+    THE CHARGES FALL MORE THAN THE YEARLY CATCH-UP'S DID, AND MORE AT
+    TWO-AND-TWENTY. Section 22 found the yearly catch-up's charges along
+    the way move under 3.4% at 80% and 15.8% at 50%, because the charged
+    years finish the catch-up at any rate. Over a compounded line the
+    catch-up has further to go: section 18's zero-and-thirty rows fall
+    0.7%, 5.6% and 14% at 80% and 4.7%, 24% and 41% at 50% across the 2%,
+    5% and 8% surfaces. At two-and-twenty the line stands further over the
+    mark in every year - 32% against 17% in 2021, section 19 - so fewer
+    years finish and the fall is larger at every hurdle: at the 5% hurdle
+    the two-and-twenty arm with no clawback charges more than 6% less at
+    80% and more than 24% less at 50%, and its terminal arm keeps at least
+    11% less at 80% and 39% less at 50%, the yearly catch-up's falls.
+
+    THE FINISH IS THE SAME AND THE IDENTITY IS NOT. The lifetime line
+    compounds the same way under either clause, and the charges differ by
+    a few percent, so the cells past the finish on the two-and-twenty
+    terminal arm are section 22's yearly counts within two at every rate
+    and hurdle - 30, 30, 30 at 2%; 14, 10, 6 at 5%; none at 8% - and on
+    that arm nothing is returned past the finish and something short of it
+    in every charged cell. On the zero-and-thirty terminal arm the
+    compounding line exempts along the way what the lifetime cap also
+    exempts, so the charges sit under the cap short of the finish more
+    often than the yearly clause's did: the "something short of it" clause
+    fails in at least 8 cells across the three rates, against section 22's
+    8 across its three.
+    """
+    cells = clause_signing_sweep(rows, knees, hurdles, clauses, arms)
+    for c in cells:
+        kw = _variant(c["clause"])
+        catch = kw.get("catch", 1.0) if c["hurdle_run"] > 0.0 else 1.0
+        life = c["lifetime_line"] / c["aum"]
+        c["catch"] = catch
+        c["lifetime_catch_up_finish"] = lifetime_catch_up_finish(c["aum"], life, c["perf"], catch)
+    return cells
+
+
+def floating_hurdle_sweep(rows: list[dict], knees: list[dict], clauses=FLOATING_CLAUSES,
+                          arms=SIGNING_ARMS, lines=HURDLE_LINES) -> list[dict]:
+    """A document that floats the hurdle to the treasury rate, instead of
+    fixing it at 2%, 5% or 8%: section 21's seven arms under the yearly
+    hard hurdle, the compounding hurdle and the catch-up, with the line at
+    the decade's own fed funds by calendar year, at the same decade spread
+    flat (1.78%), and at the flat 2% every section since 16 has run.
+
+    Section 21 said the fixed line is the wrong one for a document that
+    floats it, and ran the path on the escrow only. fund_walk() now takes
+    the hurdle as a table by year the way it takes the escrow rate, and
+    this runs it. The flat 2% rows reproduce sections 20 and 21 to the
+    dollar and are read as the check on the harness; the flat-mean rows
+    are the comparison the path should be read against, since they
+    compound to the same place.
+
+    Predictions, written first.
+
+    THE LIFETIME LINE IS THE FLAT MEAN'S, A QUARTER OF A POINT UNDER. The
+    path compounds to 119.05% of the capital over the decade's bars and
+    the flat mean to 119.28%, so every lifetime cap on the path is under
+    the flat mean's by 30% of 0.23% of the capital on the hard hurdle -
+    $7m on a $10bn fund - and by the same hurdle dollars on the other two
+    clauses, and never by more.
+
+    THE PATH IS LOWEST IN THE YEARS THE FUND EARNED. The clauses charge in
+    2016, 2017, 2019, 2020, 2021 and 2024, whose rates are 0.40%, 1.0%,
+    2.2%, 0.38%, 0.08% and 5.1% - 9.2 points against 12 at a flat 2% and
+    10.7 at the flat mean. So on the yearly hard hurdle the path charges
+    more along the way than the flat 2% and than the flat mean in every
+    cell that charges the same years; and it charges 2016 in cells the 2%
+    line did not, because a line at 0.40% is under the $100m fund's 1.9%
+    over its mark that year. Under the terminal test the path keeps within
+    1% of the flat mean's carry in every cell where both tests bite - the
+    cap is the cap - and keeps more wherever the flat mean's test does not
+    bite.
+
+    THE CATCH-UP DOES NOT KNOW WHICH LINE IT CLEARED. Every charged year
+    finishes its catch-up on the path - at 5.1% in a year 34% over the
+    mark, and at under 2.2% in the others - so the charge is the plain fee
+    on the whole excess, as it is at 2%: in every cell where the path and
+    the flat 2% charge the same years their charges along the way are the
+    same to the dollar, and the cells that differ are the ones the path
+    charges in 2016. On the compounding hurdle the path charges 2016 or
+    2017 in more cells than the 2% line, because after 2015 and 2016 the
+    line stands 0.5% over the capital against 4%, and 2024's exemption is
+    12.3% of the 2021 mark against 6.1%, so across the surface at
+    zero-and-thirty with no clawback its charges sit between section 18's
+    flat 2% row ($30.9bn) and flat 5% row ($10.6bn), nearer the 2%.
+    """
+    knee_at = {k["participation"]: k for k in knees}
+    out = []
+    for rate in sorted({r["participation"] for r in rows}):
+        col = sorted((r for r in rows if r["participation"] == rate), key=lambda r: r["aum"])
+        knee = knee_at.get(rate, {}).get("knee_aum")
+        for line, h in lines.items():
+            label = FED_FUNDS_DECADE_MEAN if isinstance(h, dict) else h
+            for clause in clauses:
+                for arm, (mgmt, perf, claw, hurdled) in arms.items():
+                    for r in col:
+                        form = clause if hurdled else "hard"
+                        w = fund_walk(col, r["aum"], knee, mgmt, perf, hurdle=h if hurdled else 0.0,
+                                      clawback=claw, **_variant(form))
+                        c = _signing_row(w, r, knee, rate, h if hurdled else 0.0, arm, mgmt, perf,
+                                         claw, "cash", 0.0, label, form)
+                        life = w["schedule"][-1]["lifetime_line"] / r["aum"]
+                        kw = _variant(form)
+                        if isinstance(c["hurdle_run"], dict):
+                            # the algebra wants one number for the line: the
+                            # decade's, spread flat, which is what the clawed
+                            # arms already use
+                            c["hurdle_run"] = c["effective_hurdle"]
+                        c.update({
+                            "clause": clause, "line": line,
+                            "over_the_line": w["final_nav"] + w["incentive"] - r["aum"] * life,
+                            "lifetime_catch_up_finish": lifetime_catch_up_finish(
+                                r["aum"], life, perf, kw.get("catch", 1.0)) if kw["form"] == "catch_up" else None,
+                        })
+                        out.append(c)
+    return out
+
+
+def stacked_floating_verdicts(stacked: list[dict], s_plain: list[dict], s_matched: list[dict],
+                              floating: list[dict], f_matched: list[dict],
+                              yearly_verdicts: dict | None = None,
+                              section_18: list[dict] | None = None,
+                              flat_rows: list[dict] | None = None) -> dict:
+    """The predictions in stacked_rate_sweep's and floating_hurdle_sweep's
+    docstrings, scored. `yearly_verdicts` are section 22's (the yearly
+    catch-up at each rate), `section_18` its stacked rows at zero-and-thirty
+    and `flat_rows` sections 20's and 21's cells at the 2% hurdle, for the
+    counts the predictions start from and the reproduction checks."""
+    pct = lambda h: f"{h:.0%}"
+    hurdles = sorted({c["hurdle"] for c in stacked})
+    arms = [a for a in SIGNING_ARMS if a != "0-and-30, plain"]
+    two_arms = [a for a in arms if a.startswith("2-and-20")]
+    tol = lambda c: 1e-6 * max(c["incentive_paid"], 1.0)
+    key = lambda c: (c["hurdle"], c["aum"], c["participation"])
+    by = {}
+    for c in stacked:
+        by.setdefault((c["clause"], c["arm"]), {})[key(c)] = c
+    of = lambda clause, a: by.get((clause, a), {})
+    total = lambda these, field, h: sum(c[field] for k, c in these.items() if k[0] == h)
+    clauses = [c for c in STACKED_RATE_CLAUSES if any(x["clause"] == c for x in stacked)]
+    full = clauses[0]
+
+    # section 18's rows reproduced: zero-and-thirty, none and terminal
+    repro = {"checked": 0, "same_to_the_dollar": 0}
+    if section_18:
+        s18 = {(c["variant"], c["clawback_clause"], c["hurdle"], c["aum"], c["participation"]): c
+               for c in section_18}
+        for clause in clauses:
+            for a, claw in (("0-and-30, none", False), ("0-and-30, terminal", True)):
+                for k, c in of(clause, a).items():
+                    t = s18.get((clause, claw, *k))
+                    if t is None:
+                        continue
+                    repro["checked"] += 1
+                    repro["same_to_the_dollar"] += (abs(t["incentive"] - c["incentive"]) < 1e-6
+                                                    and abs(t["investor_net"] - c["investor_net"]) < 1e-6)
+
+    # the years charged, against the full rate
+    years = {}
+    for clause in clauses[1:]:
+        same = of_cells = 0
+        for a in arms:
+            for k, c in of(clause, a).items():
+                f = of(full, a).get(k)
+                if f is None:
+                    continue
+                of_cells += 1
+                same += c["charged_years"] == f["charged_years"]
+        years[clause] = {"same_as_full_rate": same, "of": of_cells}
+
+    # kept and charged, and the moves against the full rate
+    kept = {clause: {a: {pct(h): total(of(clause, a), "incentive", h) / 1e9 for h in hurdles}
+                     for a in arms} for clause in clauses}
+    charged = {clause: {a: {pct(h): total(of(clause, a), "incentive_paid", h) / 1e9 for h in hurdles}
+                        for a in arms} for clause in clauses}
+    move = lambda table, clause, a, h: (table[clause][a][h] / table[full][a][h] - 1.0) if table[full][a][h] else None
+    charged_move = {clause: {a: {h: move(charged, clause, a, h) for h in charged[clause][a]} for a in arms}
+                    for clause in clauses[1:]}
+    kept_move = {clause: {a: {h: move(kept, clause, a, h) for h in kept[clause][a]} for a in arms if "none" not in a}
+                 for clause in clauses[1:]}
+
+    # the finish and the identity, on the terminal arms
+    finish = {}
+    for clause in clauses:
+        for a in ("0-and-30, terminal", "2-and-20, terminal"):
+            for h in hurdles:
+                these = [c for k, c in of(clause, a).items() if k[0] == h and c["incentive_paid"] > 0]
+                over = [c for c in these if c["over_the_line"] > c["lifetime_catch_up_finish"]]
+                under = [c for c in these if c["over_the_line"] <= c["lifetime_catch_up_finish"]]
+                finish.setdefault(clause, {}).setdefault(a, {})[pct(h)] = {
+                    "charged": len(these), "over_the_finish": len(over),
+                    "returned_nothing_over_it": sum(c["clawback"] <= tol(c) for c in over),
+                    "returned_something_under_it": sum(c["clawback"] > tol(c) for c in under),
+                    "under_the_cap_short_of_it": sum(c["clawback"] <= tol(c) for c in under),
+                    "finish_over_capital": next((c["lifetime_catch_up_finish"] / c["aum"] for c in these), None)}
+
+    # the window and the ties inside it
+    window = {}
+    for clause in clauses:
+        lo, hi = of(clause, "0-and-30, terminal"), of(clause, "2-and-20, terminal")
+        catch = _variant(clause)["catch"]
+        rows = []
+        for k, c in hi.items():
+            r = lo.get(k)
+            if r is None:
+                continue
+            if (0.0 < c["over_the_line"] <= c["lifetime_catch_up_finish"]
+                    and 0.0 < r["over_the_line"] <= r["lifetime_catch_up_finish"]):
+                gap = c["investor_net"] - r["investor_net"]
+                slice_gap = (1.0 - catch) * (c["over_the_line"] - r["over_the_line"])
+                both = c["clawback"] > tol(c) and r["clawback"] > tol(r)
+                rows.append({"hurdle": k[0], "aum": k[1], "participation": k[2],
+                             "over_the_line_0_and_30": r["over_the_line"], "over_the_line_2_and_20": c["over_the_line"],
+                             "investor_net_over_base": gap, "one_minus_catch_of_the_slice": slice_gap,
+                             "holds": abs(gap - slice_gap) < 1e-6 * max(abs(slice_gap), 1.0) + 1e-3,
+                             "both_bite": both, "tie": abs(gap) < 1.0})
+        window[clause] = {"cells": sorted(rows, key=lambda x: (x["hurdle"], x["aum"], x["participation"])),
+                          "count": len(rows), "holds": sum(x["holds"] for x in rows),
+                          "both_bite": sum(x["both_bite"] for x in rows),
+                          "ties_where_both_bite": sum(x["tie"] for x in rows if x["both_bite"]),
+                          "holds_where_both_bite": sum(x["holds"] for x in rows if x["both_bite"])}
+
+    count = lambda rows, field, clause, a, h: sum(c[field] for c in rows if c["clause"] == clause
+                                                   and c["arm"] == a and c["hurdle"] == h)
+    score = lambda rows, clause, a: {
+        pct(h): {"g_star": next((c["indifference_return"] for c in rows if c["clause"] == clause
+                                 and c["arm"] == a and c["hurdle"] == h), None),
+                 "algebra_yes": count(rows, "algebra_prefers_2_and_20", clause, a, h),
+                 "net_yes": count(rows, "investor_prefers_2_and_20", clause, a, h),
+                 "ties": sum(abs(c["investor_net_over_base"]) < 1.0 for c in rows if c["clause"] == clause
+                             and c["arm"] == a and c["hurdle"] == h),
+                 "bill_cheaper": count(rows, "bill_is_cheaper", clause, a, h),
+                 "of": sum(1 for c in rows if c["clause"] == clause and c["arm"] == a and c["hurdle"] == h)}
+        for h in hurdles}
+    ties = {clause: {a: score(s_matched, clause, a) for a in two_arms} for clause in clauses}
+    same_pref = {clause: sum(s["net_yes"] for a in d.values() for s in a.values()) for clause, d in ties.items()}
+    same_ties = {clause: sum(s["ties"] for a in d.values() for s in a.values()) for clause, d in ties.items()}
+    same_of = {clause: sum(s["of"] for a in d.values() for s in a.values()) for clause, d in ties.items()}
+
+    # section 22's yearly counts, for the finish prediction
+    yearly_finish = {}
+    if yearly_verdicts:
+        for clause, d in yearly_verdicts.get("catch_up_finish", {}).items():
+            yearly_finish[clause] = {h: s["over_the_finish"] for h, s in d.get("2-and-20, terminal", {}).items()}
+
+    # ---- the floating hurdle ----
+    fby = {}
+    for c in floating:
+        fby.setdefault((c["line"], c["clause"], c["arm"]), {})[(c["aum"], c["participation"])] = c
+    fof = lambda line, clause, a: fby.get((line, clause, a), {})
+    f_clauses = [c for c in FLOATING_CLAUSES if any(x["clause"] == c for x in floating)]
+    lines = [l for l in HURDLE_LINES if any(x["line"] == l for x in floating)]
+    f_kept = {line: {clause: {a: sum(c["incentive"] for c in fof(line, clause, a).values()) / 1e9 for a in arms}
+                     for clause in f_clauses} for line in lines}
+    f_charged = {line: {clause: {a: sum(c["incentive_paid"] for c in fof(line, clause, a).values()) / 1e9 for a in arms}
+                        for clause in f_clauses} for line in lines}
+    # the flat 2% rows against sections 20 and 21
+    flat_repro = {"checked": 0, "same_to_the_dollar": 0}
+    if flat_rows and "flat 2%" in lines:
+        theirs = {(c.get("clause", "hard"), c["arm"], c["aum"], c["participation"]): c
+                  for c in flat_rows if c["hurdle"] == 0.02}
+        for clause in f_clauses:
+            for a in SIGNING_ARMS:
+                for k, c in fof("flat 2%", clause, a).items():
+                    t = theirs.get((clause, a, *k))
+                    if t is None:
+                        continue
+                    flat_repro["checked"] += 1
+                    flat_repro["same_to_the_dollar"] += (abs(t["incentive"] - c["incentive"]) < 1e-6
+                                                         and abs(t["investor_net"] - c["investor_net"]) < 1e-6)
+    # the lifetime line
+    line_of = {}
+    for line in lines:
+        c = next(iter(fof(line, "hard", "0-and-30, terminal").values()), None)
+        line_of[line] = c["lifetime_line"] / c["aum"] if c else None
+    cap_under = {"checked": 0, "within_the_line": 0, "never_more": True, "max_gap_over_capital": 0.0}
+    if "path" in lines and "flat mean" in lines:
+        for clause in f_clauses:
+            for a in ("0-and-30, terminal", "2-and-20, terminal", "0-and-30, interim", "2-and-20, interim"):
+                for k, c in fof("path", clause, a).items():
+                    m = fof("flat mean", clause, a).get(k)
+                    if m is None:
+                        continue
+                    gap = (m["lifetime_cap"] - c["lifetime_cap"]) / c["aum"]
+                    bound = c["perf"] * (line_of["flat mean"] - line_of["path"])
+                    cap_under["checked"] += 1
+                    cap_under["within_the_line"] += 0.0 <= gap <= bound + 1e-9
+                    cap_under["max_gap_over_capital"] = max(cap_under["max_gap_over_capital"], gap)
+                    if gap > bound + 1e-9 or gap < -1e-9:
+                        cap_under["never_more"] = False
+    # the years and the charges, line against line
+    def against(line, other, clause, arm_filter=lambda a: True):
+        d = {"cells": 0, "same_years": 0, "charges_more": 0, "charges_more_of_same_years": 0,
+             "charges_same_to_the_dollar_of_same_years": 0, "adds_2016": 0, "adds_a_year": 0,
+             "differ": 0, "differ_only_by_2016": 0}
+        for a in arms:
+            if not arm_filter(a):
+                continue
+            for k, c in fof(line, clause, a).items():
+                o = fof(other, clause, a).get(k)
+                if o is None or (c["incentive_paid"] == 0 and o["incentive_paid"] == 0):
+                    continue
+                d["cells"] += 1
+                same = c["charged_years"] == o["charged_years"]
+                d["same_years"] += same
+                d["charges_more"] += c["incentive_paid"] > o["incentive_paid"] + tol(c)
+                if same:
+                    d["charges_more_of_same_years"] += c["incentive_paid"] > o["incentive_paid"] + tol(c)
+                    d["charges_same_to_the_dollar_of_same_years"] += abs(c["incentive_paid"] - o["incentive_paid"]) < 1e-6
+                else:
+                    d["differ"] += 1
+                    extra = sorted(set(c["charged_years"]) - set(o["charged_years"]))
+                    d["adds_2016"] += "2016" in extra
+                    d["adds_a_year"] += len(extra) > 0
+                    d["differ_only_by_2016"] += extra == ["2016"] and set(o["charged_years"]) <= set(c["charged_years"])
+        return d
+    unclawed = lambda a: a.endswith("none")
+    years_v = {clause: {"path_vs_2pct": against("path", "flat 2%", clause, unclawed),
+                        "path_vs_mean": against("path", "flat mean", clause, unclawed)}
+               for clause in f_clauses if "path" in lines and "flat 2%" in lines and "flat mean" in lines}
+    # the terminal test: the path against the flat mean where both bite
+    terminal = {}
+    for clause in f_clauses:
+        d = {"both_bite": 0, "within_1pct": 0, "mean_does_not_bite": 0, "path_keeps_more_there": 0}
+        for a in ("0-and-30, terminal", "2-and-20, terminal"):
+            for k, c in fof("path", clause, a).items():
+                m = fof("flat mean", clause, a).get(k)
+                if m is None or m["incentive_paid"] == 0:
+                    continue
+                if m["clawback"] > tol(m) and c["clawback"] > tol(c):
+                    d["both_bite"] += 1
+                    d["within_1pct"] += (abs(c["incentive"] - m["incentive"]) <= 0.01 * max(m["incentive"], 1.0))
+                elif m["clawback"] <= tol(m):
+                    d["mean_does_not_bite"] += 1
+                    d["path_keeps_more_there"] += c["incentive"] > m["incentive"] + tol(c)
+        terminal[clause] = d
+    # early charges on the compounding hurdle
+    early = {}
+    for line in lines:
+        early[line] = sum(1 for a in arms if a.endswith("none") for c in fof(line, "cumulative", a).values()
+                          if any(y in ("2016", "2017") for y in c["charged_years"]))
+    # the same-document scores on each line: one hurdle per line, so the
+    # counts are per arm and not per grid row
+    f_ties = {}
+    for line in lines:
+        rows = [c for c in f_matched if c["line"] == line]
+        for clause in f_clauses:
+            for a in two_arms:
+                these = [c for c in rows if c["clause"] == clause and c["arm"] == a]
+                f_ties.setdefault(line, {}).setdefault(clause, {})[a] = {
+                    "net_yes": sum(c["investor_prefers_2_and_20"] for c in these),
+                    "ties": sum(abs(c["investor_net_over_base"]) < 1.0 for c in these),
+                    "bill_cheaper": sum(c["bill_is_cheaper"] for c in these), "of": len(these)}
+
+    v = {"stacked_clauses": list(clauses), "catch_up_rates": {c: _variant(c)["catch"] for c in clauses},
+         "section_18_reproduced": repro,
+         "charged_years_against_the_full_rate": years,
+         "against_plain_0_and_30": {clause: {a: score(s_plain, clause, a) for a in two_arms} for clause in clauses},
+         "against_the_same_document": ties,
+         "same_document_prefers_2_and_20": same_pref, "same_document_ties": same_ties,
+         "same_document_of": same_of,
+         "kept_bn": kept, "charged_bn": charged,
+         "charged_over_the_full_rate": charged_move, "kept_over_the_full_rate": kept_move,
+         "catch_up_finish": finish, "yearly_catch_up_finish": yearly_finish, "window": window,
+         "floating": {"lines": lines, "decade_mean": FED_FUNDS_DECADE_MEAN, "lifetime_line": line_of,
+                      "flat_2pct_reproduced": flat_repro,
+                      "kept_bn": f_kept, "charged_bn": f_charged, "cap_under_the_flat_mean": cap_under,
+                      "years": years_v, "terminal": terminal,
+                      "cumulative_charges_2016_or_2017": early,
+                      "against_the_same_document": f_ties}}
+    v["predictions"] = _stacked_floating_predictions(v, hurdles)
+    return v
+
+
+def _stacked_floating_predictions(v: dict, hurdles) -> list[dict]:
+    """Each prediction of the two docstrings against the numbers."""
+    pct = lambda h: f"{h:.0%}"
+    hs = sorted(hurdles)
+    low, mid, top = pct(hs[0]), pct(hs[len(hs) // 2]), pct(hs[-1])
+    clauses = v["stacked_clauses"]
+    full, c80, c50 = clauses[0], clauses[1], clauses[2]
+    out = []
+    y = v["charged_years_against_the_full_rate"]
+    out.append({"prediction": "the stacked clause at 80% and 50% charges the years it charges at the full rate "
+                              "in all but ten of the 756 hurdled cells at each rate",
+                "held": all(d["of"] - d["same_as_full_rate"] <= 10 for d in y.values()),
+                "measured": ", ".join(f"{c}: {d['same_as_full_rate']} of {d['of']}" for c, d in y.items())})
+    w = v["window"]
+    full_w = w.get(full, {})
+    out.append({"prediction": "at the full rate every window cell where the test bites on both sides is a tie to the "
+                              "dollar, and there are at least two; at 80% and 50% no ties, 0-and-30 preferred in 378 "
+                              "of 378 against the same document, and the gap in every window cell is (1 - c) of the slice",
+                "held": (full_w.get("both_bite", 0) >= 2 and full_w.get("ties_where_both_bite") == full_w.get("both_bite")
+                         and all(v["same_document_ties"][c] == 0 and v["same_document_prefers_2_and_20"][c] == 0
+                                 for c in (c80, c50))
+                         and all(w[c]["holds"] == w[c]["count"] for c in (c80, c50))),
+                "measured": (f"{full}: {full_w.get('count')} window cells, {full_w.get('both_bite')} with both biting, "
+                             f"{full_w.get('ties_where_both_bite')} ties there; " +
+                             ", ".join(f"{c}: {v['same_document_ties'][c]} ties, 2-and-20 preferred in "
+                                       f"{v['same_document_prefers_2_and_20'][c]} of {v['same_document_of'][c]}, "
+                                       f"window {w[c]['count']} cells, identity in {w[c]['holds']}" for c in (c80, c50)))})
+    cm, km = v["charged_over_the_full_rate"], v["kept_over_the_full_rate"]
+    n80, n50 = cm[c80]["2-and-20, none"][mid], cm[c50]["2-and-20, none"][mid]
+    t80, t50 = km[c80]["2-and-20, terminal"][mid], km[c50]["2-and-20, terminal"][mid]
+    ok = (n80 is not None and n50 is not None and t80 is not None and t50 is not None
+          and n80 <= -0.06 and n50 <= -0.24 and t80 <= -0.114 and t50 <= -0.391)
+    out.append({"prediction": f"at {mid} the 2-and-20 arm with no clawback charges 6%+ less at 80% and 24%+ less at 50%, "
+                              f"and its terminal arm keeps 11.4%+ less and 39.1%+ less, the yearly catch-up's falls",
+                "held": bool(ok),
+                "measured": f"no clawback charges {n80:+.1%} and {n50:+.1%}; terminal keeps {t80:+.1%} and {t50:+.1%}"
+                            if None not in (n80, n50, t80, t50) else "nothing charged at the full rate"})
+    f = v["catch_up_finish"]
+    yf = v["yearly_catch_up_finish"]
+    pairs = {full: "catch_up 100%", c80: "catch_up 80%", c50: "catch_up 50%"}
+    within = all(abs(f[c]["2-and-20, terminal"][h]["over_the_finish"] - yf[pairs[c]][h]) <= 2
+                 for c in clauses for h in f[c]["2-and-20, terminal"] if pairs[c] in yf and h in yf[pairs[c]])
+    two_identity = all(d["returned_nothing_over_it"] == d["over_the_finish"]
+                       and d["returned_something_under_it"] == d["charged"] - d["over_the_finish"]
+                       for c in clauses for d in f[c]["2-and-20, terminal"].values())
+    zero_fails = sum(d["under_the_cap_short_of_it"] for c in clauses for d in f[c]["0-and-30, terminal"].values())
+    out.append({"prediction": "the 2-and-20 terminal cells past the finish are section 22's yearly counts within two, "
+                              "the identity holds on that arm in every cell, and on the 0-and-30 terminal arm the "
+                              "charges sit under the cap short of the finish in 8+ cells across the three rates",
+                "held": bool(yf) and within and two_identity and zero_fails >= 8,
+                "measured": (str({c: {h: (d["over_the_finish"], yf.get(pairs[c], {}).get(h)) for h, d in f[c]["2-and-20, terminal"].items()}
+                                  for c in clauses}) + f" (stacked, yearly); 2-and-20 identity {'holds' if two_identity else 'fails'}; "
+                             f"0-and-30 under the cap short of the finish in {zero_fails}")})
+    fl = v["floating"]
+    lo = fl["lifetime_line"]
+    cu = fl["cap_under_the_flat_mean"]
+    line_ok = (lo.get("path") is not None and lo.get("flat mean") is not None
+               and 0.002 <= lo["flat mean"] - lo["path"] <= 0.003)
+    out.append({"prediction": "the path's lifetime line is the flat mean's, 0.2 to 0.3 points of capital under, so every "
+                              "cap on the path is under the flat mean's by at most perf of that and never over it",
+                "held": bool(line_ok and cu["checked"] > 0 and cu["within_the_line"] == cu["checked"] and cu["never_more"]),
+                "measured": f"lines {lo}; caps within the line in {cu['within_the_line']} of {cu['checked']}, "
+                            f"largest gap {cu['max_gap_over_capital']:.4%} of capital"})
+    yv = fl["years"].get("hard", {})
+    t = fl["terminal"].get("hard", {})
+    p2, pm = yv.get("path_vs_2pct", {}), yv.get("path_vs_mean", {})
+    hard_ok = (p2 and pm and p2["charges_more_of_same_years"] == p2["same_years"] and p2["same_years"] > 0
+               and pm["charges_more_of_same_years"] == pm["same_years"]
+               and p2["adds_2016"] > 0 and p2["adds_2016"] == p2["differ"]
+               and t["within_1pct"] == t["both_bite"] and t["both_bite"] > 0
+               and t["path_keeps_more_there"] == t["mean_does_not_bite"])
+    out.append({"prediction": "hard hurdle: the path charges more along the way than the flat 2% and the flat mean in every "
+                              "cell with the same years, adds 2016 where they differ, keeps within 1% of the flat mean "
+                              "where both terminal tests bite and more where the mean's does not",
+                "held": bool(hard_ok),
+                "measured": f"vs 2%: more in {p2.get('charges_more_of_same_years')} of {p2.get('same_years')} same-year cells, "
+                            f"{p2.get('differ')} differ of which {p2.get('adds_2016')} add 2016; vs mean: more in "
+                            f"{pm.get('charges_more_of_same_years')} of {pm.get('same_years')}; terminal within 1% in "
+                            f"{t.get('within_1pct')} of {t.get('both_bite')}, keeps more in {t.get('path_keeps_more_there')} "
+                            f"of {t.get('mean_does_not_bite')} where the mean's test does not bite"})
+    cv = fl["years"].get("catch_up 100%", {}).get("path_vs_2pct", {})
+    early = fl["cumulative_charges_2016_or_2017"]
+    cum = fl["charged_bn"].get("path", {}).get("cumulative", {}).get("0-and-30, none")
+    catch_ok = (cv and cv["charges_same_to_the_dollar_of_same_years"] == cv["same_years"] and cv["same_years"] > 0
+                and cv["differ_only_by_2016"] == cv["differ"])
+    cum_ok = (early.get("path", 0) > early.get("flat 2%", 0) and cum is not None
+              and 10.6 < cum < 30.9 and abs(cum - 30.9) < abs(cum - 10.6))
+    out.append({"prediction": "catch-up: the path's charges are the flat 2%'s to the dollar in every cell with the same "
+                              "years and the rest differ by 2016 only; compounding hurdle: the path charges 2016 or 2017 "
+                              "in more cells than the 2% line and its 0-and-30 charges sit between $30.9bn and $10.6bn, nearer the 2%",
+                "held": bool(catch_ok and cum_ok),
+                "measured": f"catch-up same to the dollar in {cv.get('charges_same_to_the_dollar_of_same_years')} of "
+                            f"{cv.get('same_years')}, {cv.get('differ')} differ of which {cv.get('differ_only_by_2016')} by 2016 "
+                            f"only; compounding charges 2016/2017 in {early} cells; path 0-and-30 charges "
+                            f"${cum if cum is None else round(cum, 2)}bn"})
+    return out
+
+
+def print_stacked_floating(stacked: list[dict], floating: list[dict], verdicts: dict) -> None:
+    v = verdicts
+    aums = sorted({c["aum"] for c in stacked})
+    rates = sorted({c["participation"] for c in stacked})
+    hurdles = sorted({c["hurdle"] for c in stacked})
+    mid, h_mid = rates[len(rates) // 2], hurdles[len(hurdles) // 2]
+    cell = {(c["clause"], c["arm"], c["hurdle"], c["aum"], c["participation"]): c for c in stacked}
+    print(f"\n23. THE STACKED CLAUSE AT 80% AND 50% UNDER THE SIGNING ARMS, AND A HURDLE THAT FLOATS TO THE "
+          f"TREASURY RATE   at {mid:.0%} participation")
+    r, f2 = v["section_18_reproduced"], v["floating"]["flat_2pct_reproduced"]
+    print(f"\n   section 18's zero-and-thirty rows reproduced to the dollar: {r['same_to_the_dollar']} of {r['checked']}; "
+          f"sections 20's and 21's 2% rows: {f2['same_to_the_dollar']} of {f2['checked']}")
+    for clause in v["stacked_clauses"]:
+        print(f"\n   {clause}, {h_mid:.0%} hurdle - the investor's decade net of fees, $m, and the manager's take, under each arm:")
+        print(f"\n{'AUM':>9} " + " ".join(f"{a:>20}" for a in SIGNING_ARMS))
+        for aum in aums:
+            row = []
+            for a in SIGNING_ARMS:
+                c = cell.get((clause, a, h_mid, aum, mid))
+                row.append(f"{'-':>20}" if c is None else
+                           f"{c['investor_net'] / 1e6:>10,.0f} {c['manager_take'] / 1e6:>8,.0f}")
+            print(f"{aum / 1e9:>7.1f}bn " + " ".join(row))
+    print("\n   Years charged against the full rate: " + ", ".join(
+        f"{c}: {d['same_as_full_rate']} of {d['of']}" for c, d in v["charged_years_against_the_full_rate"].items()))
+    print("\n   The lifetime finish, as a share of the capital, and the charged cells past it on the terminal arms "
+          "(returned nothing past it / returned something short of it / under the cap short of it):")
+    first = next(iter(v["catch_up_finish"].values()))["2-and-20, terminal"]
+    print(f"\n{'clause':>26} {'arm':>20} " + " ".join(f"{h:>30}" for h in first))
+    for clause, arms in v["catch_up_finish"].items():
+        for a, d in arms.items():
+            print(f"{clause:>26} {a:>20} " + " ".join(
+                f"{s['finish_over_capital'] or 0.0:>6.1%} {s['over_the_finish']:>3}/{s['charged']:<3} "
+                f"{s['returned_nothing_over_it']:>3}/{s['returned_something_under_it']:<3}/{s['under_the_cap_short_of_it']:<3}"
+                for s in d.values()))
+    print("\n   Two-and-twenty against plain zero-and-thirty and against the same document:")
+    print(f"\n{'clause':>26} {'arm':>20} {'against':>8} {'hurdle':>7} {'g*':>6} {'algebra':>8} {'net':>5} {'ties':>5} {'bill':>5} {'of':>3}")
+    for clause in v["against_the_same_document"]:
+        for label, table in (("plain", v["against_plain_0_and_30"].get(clause, {})),
+                             ("same", v["against_the_same_document"][clause])):
+            for a, rows in table.items():
+                for hh, s in rows.items():
+                    g = s["g_star"]
+                    g_text = "never" if g is None else ("any" if g <= 0 else f"{g:.1%}")
+                    print(f"{clause:>26} {a:>20} {label:>8} {hh:>7} {g_text:>6} {s['algebra_yes']:>8} "
+                          f"{s['net_yes']:>5} {s['ties']:>5} {s['bill_cheaper']:>5} {s['of']:>3}")
+    print("\n   Carry charged and kept across the surface, $bn, per rate:")
+    first = next(iter(v["kept_bn"].values()))
+    print(f"\n{'clause':>26} {'arm':>20} " + " ".join(f"{h:>15}" for h in first["0-and-30, none"]))
+    for clause, arms in v["kept_bn"].items():
+        for a, d in arms.items():
+            print(f"{clause:>26} {a:>20} " + " ".join(f"{v['charged_bn'][clause][a][h]:>7.2f} {k:>7.2f}" for h, k in d.items()))
+    print("\n   The window - both schedules over the line and short of the finish under the terminal test - the "
+          "net gap against (1 - c) of the slice, $m, and the ties:")
+    for clause, w in v["window"].items():
+        print(f"\n   {clause}: {w['count']} cells, the identity holds in {w['holds']}; the test bit on both sides in "
+              f"{w['both_bite']}, ties there {w['ties_where_both_bite']}")
+        for x in w["cells"]:
+            print(f"   {x['hurdle']:>4.0%} {x['aum'] / 1e9:>6.1f}bn {x['participation']:>4.0%}  over 0-30 "
+                  f"{x['over_the_line_0_and_30'] / 1e6:>9,.1f}  over 2-20 {x['over_the_line_2_and_20'] / 1e6:>9,.1f}  "
+                  f"gap {x['investor_net_over_base'] / 1e6:>9,.1f}  (1-c) x slice {x['one_minus_catch_of_the_slice'] / 1e6:>9,.1f}"
+                  f"{'  both bite' if x['both_bite'] else ''}")
+    fl = v["floating"]
+    print(f"\n   A hurdle that floats: the line at the decade's fed funds by year (mean {fl['decade_mean']:.2%}), "
+          f"the same spread flat, and the flat 2%. Lifetime line over the capital: "
+          + ", ".join(f"{l} {x:.2%}" for l, x in fl["lifetime_line"].items() if x is not None))
+    fcell = {(c["line"], c["clause"], c["arm"], c["aum"], c["participation"]): c for c in floating}
+    for clause in fl["kept_bn"].get("path", {}):
+        print(f"\n   {clause} - the manager's carry charged along the way and kept, $m, per line, at {mid:.0%}; "
+              f"0-and-30 terminal and 2-and-20 terminal, with the years charged on the path:")
+        print(f"{'AUM':>9} " + " ".join(f"{l:>26}" for l in fl["lines"]) + "   charged in")
+        for aum in aums:
+            row = []
+            for line in fl["lines"]:
+                a0 = fcell.get((line, clause, "0-and-30, terminal", aum, mid))
+                a2 = fcell.get((line, clause, "2-and-20, terminal", aum, mid))
+                row.append(f"{'-':>26}" if a0 is None else
+                           f"{a0['incentive_paid'] / 1e6:>6,.0f}/{a0['incentive'] / 1e6:<6,.0f}{a2['incentive_paid'] / 1e6:>6,.0f}/{a2['incentive'] / 1e6:<6,.0f}")
+            p = fcell.get(("path", clause, "0-and-30, terminal", aum, mid))
+            print(f"{aum / 1e9:>7.1f}bn " + " ".join(row) + "   " + (" ".join(p["charged_years"]) if p else ""))
+        print(f"   across the surface, charged / kept $bn: " + "; ".join(
+            f"{line} " + ", ".join(f"{a} {fl['charged_bn'][line][clause][a]:.2f}/{fl['kept_bn'][line][clause][a]:.2f}"
+                                   for a in ("0-and-30, none", "0-and-30, terminal", "2-and-20, none", "2-and-20, terminal"))
+            for line in fl["lines"]))
+    print(f"\n   caps on the path against the flat mean: {fl['cap_under_the_flat_mean']}")
+    for clause, d in fl["years"].items():
+        print(f"   {clause} years and charges, path against 2%: {d['path_vs_2pct']}")
+        print(f"   {clause} years and charges, path against the mean: {d['path_vs_mean']}")
+    print(f"   terminal test, path against the flat mean: {fl['terminal']}")
+    print(f"   compounding hurdle charges 2016 or 2017 (0-and-30 and 2-and-20, no clawback): {fl['cumulative_charges_2016_or_2017']}")
+    print("\n   Predictions:")
+    for p in v["predictions"]:
+        print(f"   {'held' if p['held'] else 'FAILED':>6}  {p['prediction']}: {p['measured']}")
+
+
 # ---------- reporting ----------
 
 def print_cost_curves(rows: list[dict], cross: float | None, price: float,
@@ -5070,9 +5702,51 @@ def _sections(prices, opens, volumes, quick: bool) -> dict:
                 "clause_escrow_sweep": [_slim(c) for c in escrows if c["arm"] != "cash"],
                 "catch_up_rate_verdicts": verdicts}
 
+    def s23(have):
+        surface = need(have, "capacity_surface", 11)
+        if not all("year_ends" in r for r in surface):
+            raise SystemExit("section 11 in the results file predates the yearly curve: "
+                             "run `python fill_realism.py --section 11 --section 23`")
+        knees = need(have, "surface_knees", 11)
+        yearly_verdicts = need(have, "catch_up_rate_verdicts", 22)
+        section_18 = need(have, "stacked_sweep", 18)
+        flat_rows = need(have, "signing_sweep", 20) + need(have, "clause_signing_sweep", 21)
+        stacked = stacked_rate_sweep(surface, knees)
+        plain, matched = [], []
+        for clause in STACKED_RATE_CLAUSES:
+            these = [c for c in stacked if c["clause"] == clause]
+            plain += [{**c, "clause": clause} for c in signing_comparison(these, "0-and-30, plain")]
+            matched += [{**c, "clause": clause} for a in ("none", "terminal", "interim")
+                        for c in signing_comparison(these, f"0-and-30, {a}") if c["arm"].endswith(a)]
+        floating = floating_hurdle_sweep(surface, knees)
+        f_matched = []
+        for line in HURDLE_LINES:
+            for clause in FLOATING_CLAUSES:
+                these = [c for c in floating if c["line"] == line and c["clause"] == clause]
+                f_matched += [{**c, "clause": clause, "line": line} for a in ("none", "terminal", "interim")
+                              for c in signing_comparison(these, f"0-and-30, {a}") if c["arm"].endswith(a)]
+        for c in plain + matched + f_matched:
+            c["tie_to_the_dollar"] = abs(c["investor_net_over_base"]) < 1.0
+        verdicts = stacked_floating_verdicts(stacked, plain, matched, floating, f_matched,
+                                             yearly_verdicts, section_18, flat_rows)
+        print_stacked_floating(stacked, floating, verdicts)
+        # totals per cell, as section 22 files them; the flat 2% rows are
+        # sections 20's and 21's and are not filed twice, and the plain
+        # arm is section 20's
+        return {"stacked_rate_clauses": list(STACKED_RATE_CLAUSES),
+                "stacked_rate_sweep": [_slim(c) for c in stacked if c["arm"] != "0-and-30, plain"],
+                "stacked_rate_comparison": [_slim(c, COMPARISON_KEYS) for c in matched],
+                "hurdle_lines": {k: ("path" if isinstance(v, dict) else v) for k, v in HURDLE_LINES.items()},
+                "floating_clauses": list(FLOATING_CLAUSES),
+                "floating_hurdle_sweep": [_slim(c, FLOATING_KEYS) for c in floating
+                                          if c["arm"] != "0-and-30, plain" and c["line"] != "flat 2%"],
+                "floating_hurdle_comparison": [_slim(c, COMPARISON_KEYS + ("line",)) for c in f_matched
+                                               if c["line"] != "flat 2%"],
+                "stacked_floating_verdicts": verdicts}
+
     return {1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11,
             12: s12, 13: s13, 14: s14, 15: s15, 16: s16, 17: s17, 18: s18, 19: s19, 20: s20,
-            21: s21, 22: s22}
+            21: s21, 22: s22, 23: s23}
 
 
 def main() -> None:

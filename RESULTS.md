@@ -3070,7 +3070,11 @@ it $647m, and 10% of $647m covers the $55.6m. Every one of those dollars is
 the manager's, and the investor who was under the line in cash is paid
 exactly the line on the path.
 
-So: the tie was a property of the full rate, not of the catch-up — short
+So: ~~the tie was a property of the full rate, not of the catch-up~~ (section
+23: of the full rate *and* of the yearly clause — under the stacked clause
+at the full rate no window cell ties, because the compounding line keeps
+the zero-and-thirty charges under the lifetime cap and a document that is
+under its cap is paid its charges, not the line) — short
 of the finish a rate c pays the investor (1 − c) of a slice that is $2.5bn
 on the zero-and-thirty side of the $10bn fund and $1.2m on the
 two-and-twenty side, so the lower rate is a zero-and-thirty concession and
@@ -3088,10 +3092,292 @@ zero-and-thirty, section 20's arm; under the interim test the growth
 accrues between refunds, and at two-and-twenty, where the catch-up's
 terminal test returns everything in 33 cells at 8%, an escrow that grows
 5% in three years would lift some of them the way it lifted the $2bn fund
-here. The catch-up at 80% and 50% is the yearly clause; the stacked clause
+here. ~~The catch-up at 80% and 50% is the yearly clause; the stacked clause
 of section 18 has the rate in it too and ran at the full rate only. And
 the hurdle is still the document's fixed 2%, 5% or 8%, which section 21
-already said is the wrong line for a document that floats it.
+already said is the wrong line for a document that floats it.~~ Section 23
+runs both.
+
+### 23. Run the stacked clause at 80% and 50% under the signing arms, and float the hurdle to the treasury rate — and find the tie needed the yearly clause as much as the full rate, a rate on the stacked clause is a share of every charge and not of the slice, and the floating line is lowest in the years the fund earned, so it hands the manager 2017 and 2021 along the way and the lifetime test takes them back
+
+Reproduce with: `python fill_realism.py --section 23` (arithmetic on section
+11; nothing is re-run)
+
+Section 22 closed naming two things it had not run. The stacked clause of
+section 18 — the compounding hurdle with the catch-up on top of it — has
+the rate in it too, and under the signing arms it had only been run at the
+full rate; and the hurdle was still the document's fixed 2%, 5% or 8%,
+which section 21 had already said is the wrong line for a document that
+floats it. So `stacked_rate_sweep()` runs section 21's seven arms under
+the stacked clause at the full rate, 80% and 50% — the interim test, both
+schedules, the scores against plain zero-and-thirty and against the same
+document, and section 22's finish and window — and `floating_hurdle_sweep()`
+runs the same seven arms under the yearly hard hurdle, the compounding
+hurdle and the catch-up with the line at the decade's own fed funds by
+calendar year, at the same decade spread flat (1.78%), and at the flat 2%
+every section since 16 has run. `fund_walk()` takes the hurdle as a table
+by year now, the way it has taken the escrow rate since section 21; a year
+the table does not name is an error, for the reason given there. 5,292
+walks, three seconds. Before anything new is read, the zero-and-thirty
+arms of the stacked sweep with no clawback and with the terminal one are
+checked against section 18's file, 756 cells of 756 to the dollar, and the
+flat 2% line of the floating sweep against sections 20's and 21's, 882 of
+882. The flat 2% rows are not filed twice.
+
+The predictions, written first. The rate changes the size of a charge and
+not whether there is one, so the stacked clause at 80% and 50% charges the
+years it charges at the full rate in all but ten of the 756 hurdled cells
+at each rate. The tie is the full rate's here too: in every window cell
+where the test bites on both sides the two documents tie at the full rate,
+there are at least two, and at 80% and 50% there are no ties, the investor
+prefers zero-and-thirty in 378 of 378 and the gap in every window cell is
+(1 − c) of the slice. The charges fall more than the yearly catch-up's did
+and more at two-and-twenty: at the 5% hurdle the two-and-twenty arm with
+no clawback charges 6% less at 80% and 24% less at 50%, and its terminal
+arm keeps 11.4% and 39.1% less, the yearly catch-up's falls. The finish is
+the same and the identity is not: the cells past the finish on the
+two-and-twenty terminal arm are section 22's within two, the identity
+holds on that arm in every cell, and on the zero-and-thirty arm the
+charges sit under the cap short of the finish in at least 8 cells across
+the three rates. The path's lifetime line is the flat mean's, 0.2 to 0.3
+points of capital under, so every cap on the path is under the flat
+mean's by at most perf of that and never over it. The path is lowest in
+the years the fund earned — 0.40%, 1.0%, 2.2%, 0.38%, 0.08% and 5.1% in
+2016, 2017, 2019, 2020, 2021 and 2024, 9.2 points against 12 at 2% — so
+on the yearly hard hurdle it charges more than the flat 2% and the flat
+mean in every cell with the same years, adds 2016 where the years differ,
+and under the terminal test keeps within 1% of the flat mean where both
+tests bite and more where the mean's does not. And the catch-up does not
+know which line it cleared: its charges on the path are the flat 2%'s to
+the dollar in every cell with the same years, the cells that differ are
+the ones the path charges in 2016, and the compounding hurdle on the
+path charges 2016 or 2017 in more cells than the 2% line and sits between
+section 18's 2% and 5% rows across the surface, nearer the 2%.
+
+Seven predictions; six failed. One on the width of a count, and five on
+the same thing from five sides: the fund is the only pot, and a line that
+moves changes the fund the next line is read on.
+
+**The stacked clause under the signing arms — the lifetime finish, the
+charged cells past it on the terminal arms (returned nothing past it /
+returned something short of it / under the cap short of it), and the carry
+charged and kept across the surface, $bn:**
+
+```
+                                           2% hurdle                   5% hurdle                   8% hurdle
+                                    finish  past   n/s/u             finish  past   n/s/u         finish  past   n/s/u       charged / kept  2%           5%           8%
+   100%   0-and-30 terminal          9.4%   33/35   33/1/1           26.9%   20/30   20/2/8        49.5%   0/15   0/6/9      40.64 / 40.19   21.29 / 19.31   2.17 / 0.72
+          2-and-20 terminal          5.5%   30/33   30/3/0           15.7%   14/25   14/7/4        28.9%   0/7    0/6/1      15.79 / 15.00    5.35 /  2.84   0.12 / 0.01
+    80%   0-and-30 terminal         13.1%   32/35   32/1/2           37.6%   18/30   18/3/9        69.3%   0/15   0/7/8      40.33 / 39.95   20.08 / 18.29   1.88 / 0.63
+          2-and-20 terminal          7.3%   30/33   30/3/0           20.9%   13/25   13/7/5        38.5%   0/7    0/6/1      15.56 / 14.85    4.83 /  2.57   0.12 / 0.01
+    50%   0-and-30 terminal         32.8%   30/35   30/3/2           94.1%    1/30    1/5/24      173.4%   0/15   0/6/9      38.65 / 37.04   16.23 / 14.54   1.27 / 0.42
+          2-and-20 terminal         14.6%   30/33   30/3/0           41.8%    6/25    6/8/11       77.1%   0/7    0/6/1      15.10 / 14.56    3.72 /  1.98   0.07 / 0.00
+```
+
+**The rate changes the years in seven cells of 1,512, and the tie needed
+the yearly clause as much as the full rate.** 755 of 756 hurdled cells at
+80% and 749 at 50% charge the years the full rate charges; the seven that
+do not are the mechanism of section 18 run backwards, a smaller charge in
+one year leaving a higher mark for the next line to be read on, and the
+prediction held. The tie did not. The window — both schedules over the
+line and short of the finish under the terminal test — has 7 cells at
+the full rate, and in none of them does the test bite on the
+zero-and-thirty side. The $10bn fund at 20% and 5% is the cell section 21
+found the yearly catch-up tying in: under the stacked clause at
+zero-and-thirty it is charged once, $1,335m in 2021, and never again,
+because 2024's excess over the 2021 mark is 11.6% and the compounding
+line stands 15.7% over it; it winds up $2,629m over the lifetime line with
+$1,335m in escrow, and a cap of $2,629m has nothing to return. The
+two-and-twenty side is charged $809m in 2021, ends $22.5m over its line,
+and the test keeps the manager $22.5m. The investor is paid the line on
+one side and the line less nothing on the other, and the gap between the
+documents is −$1,294m, which is the charges. Section 21's tie was two
+documents both at their cap; the stacked clause puts the zero-and-thirty
+document under its cap in every window cell, because the compounding line
+withheld 2024 before the lifetime line could. At 80% and 50% there are no
+ties, zero-and-thirty is preferred in 378 of 378 against the same document
+at each rate — those clauses held — and the identity, the gap as (1 − c)
+of the slice, holds in 0 of 7 cells at 80% and 1 of 19 at 50%. The one is
+the $10bn fund at 20% and 5% at 50%, where the test bites on both sides
+and the gap is −$1,301.3m against (1 − c) of the slice of −$1,301.3m. The
+identity was never about the catch-up's rate; it was about two documents
+at their caps, and the stacked clause is at its cap in 1 cell of 33.
+
+**A rate on the stacked clause is a share of every year's charge, not of
+the slice at the end.** At the 5% hurdle the two-and-twenty arm with no
+clawback charges $5.35bn at the full rate, $4.83bn at 80% and $3.72bn at
+50%, 9.8% and 30.5% less, where the yearly catch-up's moved 0.2% and 1.1%
+($19.12bn, $19.09bn, $18.91bn): over a compounded line the catch-up has
+further to go, and at two-and-twenty the line stands 32% over the mark
+in 2021 and no charged year finishes. That half of the prediction held,
+and the other half failed the other way round. The terminal arm keeps
+$2.84bn, $2.57bn and $1.98bn, 9.7% and 30.5% less — the same falls as the
+charges, where the yearly catch-up's kept carry fell 11.4% and 39.1% on
+charges that did not move. The lifetime test is where the rate bit the
+yearly clause, because its charges stood over the cap and the cap short
+of the finish is c of the slice; on the stacked clause the test returns
+nothing in 28 cells of 30 at zero-and-thirty and 18 of 25 at
+two-and-twenty at the 5% hurdle, so it has nothing to say and the rate
+is paid for in the years. Two-and-twenty is still preferred against
+plain zero-and-thirty on the net in 0 cells of 42 at 2% and 5% on the
+unclawed arm at every rate, and in 21 or 22 at 8%, where the stacked
+clause at two-and-twenty keeps $0.12bn against $158bn of management fee
+and the question is section 20's two-and-nothing.
+
+**The finish is the same; the identity is the yearly clause's.** The
+two-and-twenty terminal arm has 30, 30, 30 cells past the finish at 2%,
+14, 13, 6 at 5% and none at 8%, against the yearly clause's 30, 30, 30;
+14, 10, 6; 0 — within two everywhere but the 80% cell at 5%, where the
+stacked clause's smaller charges leave three more funds over a finish
+that is 20.9% of the capital. The identity does not hold on that arm:
+nothing comes back past the finish in every cell, but short of it the
+charges sit under the cap in 4, 5 and 11 cells at 5% and 1 at 8% at each
+rate, and in 2 of those the charges are the cap to the dollar, the $100m
+fund at 5% participation under the 8% hurdle and the $2bn at 20% under
+the 5%, both charged in 2021 and 2024. On the zero-and-thirty arm the count is 69 cells under the cap
+and 3 at it across the three rates, against the 8 the yearly clause had
+in section 22; at 50% and 5% it is 24 of 30, because a rate of 50% over
+a line that already compounds takes half of what is left over it and
+leaves the rest for the lifetime test to find nothing over. The clause
+section 18 found the clawback bites nowhere on is the clause a rate
+changes the charges on, and those are the same fact.
+
+**The floating hurdle — the lifetime line, the carry charged and kept
+across the surface under each line, $bn, the terminal test's bites, and
+the charged years that differ from the flat 2% line on the unclawed
+arms:**
+
+```
+                               0-and-30 none    0-and-30 terminal (bites/charged)     2-and-20 none    2-and-20 terminal (bites/charged)
+   lifetime line                  charged         charged  kept   back                   charged         charged  kept   back
+   hard hurdle
+     path        119.05%           51.47           51.47  32.03  19.44  (42/42)           18.35           18.35  11.28   7.08  (37/37)
+     flat mean   119.28%           46.86           46.86  31.90  14.96  (40/40)           17.71           17.71  11.23   6.48  (35/35)
+     flat 2%     121.85%           45.52           45.52  29.75  15.77  (40/40)           17.41           17.41  10.49   6.92  (35/35)
+   compounding hurdle
+     path                          39.58           39.58  30.62   8.96  (14/40)           13.27           13.27  10.65   2.62  (11/34)
+     flat mean                     33.08           33.08  31.25   1.83   (7/37)           11.53           11.53  10.97   0.57   (7/33)
+     flat 2%                       30.91           30.91  29.05   1.86   (5/35)           10.74           10.74  10.23   0.51   (7/33)
+   catch-up
+     path                          56.86           56.86  45.80  11.06   (8/42)           20.06           20.06  16.38   3.68   (7/37)
+     flat mean                     56.79           56.79  46.33  10.46   (6/40)           20.17           20.17  16.59   3.58   (5/35)
+     flat 2%                       56.05           56.05  44.43  11.62   (7/40)           20.17           20.17  16.58   3.59   (5/35)
+
+   years charged, path against flat 2%, no clawback:    cells differ   adds 2016   adds 2017   drops 2024   drops 2019
+     hard         0-and-30 / 2-and-20                       22 / 6        12 / 0      4 / 1        5 / 1        3 / 0
+     compounding  0-and-30 / 2-and-20                       25 / 10       13 / 0      7 / 7        6 / 1        0 / 0
+     catch-up     0-and-30 / 2-and-20                       22 / 7        12 / 0      4 / 1        5 / 2        3 / 0
+```
+
+**The line is the flat mean's and the cap is not, because the cap is read
+on a fund the line changed.** The path compounds to 119.05% of the capital
+and the flat mean to 119.28%, 0.23 points apart as the algebra said, and
+the prediction failed on its second clause: the caps on the path are
+within perf of that under the flat mean's in 213 cells of 504, over the
+flat mean's in 186 by up to 0.33% of the capital, and under it by more
+than the line allows in 105, by as much as 1.31% of the capital in the
+$1bn fund at 50% under the catch-up's interim test, where the path's fund
+grossed $1,314m against the flat mean's $1,358m. The cap is perf of
+what stands over the lifetime line with the escrow put back, and what
+stands over it is the fund's — a fund that was charged more in 2017 and
+2021 under the path is a smaller book in 2024, under the knee by the gross
+it did not make, and under the interim test the refunds it got back in
+the Decembers the life so far was under its line are a bigger book. Two
+lines that compound to the same place do not put the same fund there.
+
+**The path is lowest in the years the fund earned, and that is worth less
+than it looks, because the year it is highest in is read on the decade's
+biggest mark.** On the yearly hard hurdle at zero-and-thirty the path
+charges $51.5bn across the surface against the flat mean's $46.9bn and
+the flat 2%'s $45.5bn, and 22 of 42 cells charge different years from the
+2% line: the path adds 2016 in 12, where a line at 0.40% is under the
+$100m fund's 1.9% over its mark and a 2% line is not, and drops 2024 in
+5 and 2019 in 3, because at the top of the surface the gross is section
+11's flat dollars on a NAV the decade has grown and 2024's 5.1% is more
+than the $5bn fund at 2% participation made over its mark. Cell for cell
+the prediction failed everywhere it could. In the 51 cells that charge
+the same years as the 2% line the path charges more in 31, not 51; in the
+54 that charge the same years as the flat mean it charges more in 9. The
+$1bn fund at 20% says why: its 2017, 2020 and 2021 charges on the path
+are $40.1m, $48.3m and $124.4m against $37.7m, $43.7m and $118.8m at the
+flat mean, 2.4, 4.6 and 5.6 more, and its 2024 charge is $97.4m against
+$113.7m, 16.3 less, because 3.3 points of hurdle on the $1,525m mark 2021
+left is $51m exempt where 4.9 points on the marks of 2017-2021, $1,103m
+to $1,525m, was $52m — and the fund that paid $12.6m more by 2021 is a
+smaller book, under its knee, that grossed $6.2m less. The hurdle is a
+rate on the mark, the mark in 2024 is 2021's, and 2021 is the year the
+fund was biggest. So the path charges $310.2m and the flat mean $313.9m.
+Under the terminal test the two keep within 1% of each other in 67 of 75
+cells where both bite, the eight apart by the cap's own difference above,
+and there is no cell where the flat mean's test does not bite — it bites
+in 40 of 40 and 35 of 35 on the hard hurdle, as it did in section 20 —
+so the last clause had nothing to score.
+
+**The catch-up knows the line it cleared after all, through the fund,
+and the floating compounding hurdle hands the manager 2017 and 2021 and
+has them taken back at the end.** On the catch-up the path's charges are
+the flat 2%'s to the dollar in 44 cells of the 50 that charge the same
+years, and the six they are not are the $2bn fund at 2%, the $5bn at 10%
+and the $10bn and $20bn at 50% at zero-and-thirty and the $1bn at 2% and
+$5bn at 10% at two-and-twenty, all under their knee, where the gross
+follows the NAV and a different line in 2017 is a different book by 2024:
+$5,008m against $4,895m at $20bn and 50%, 2.3% apart, on a gross $20m
+apart. Of the 29 cells whose years differ, 9 differ by 2016 only; the
+rest drop 2024 or 2019 at the top of the surface, as above. The
+compounding hurdle is the clause the path moves most. At the $20bn fund
+at 20% and zero-and-thirty the line after 2015 and 2016 stands 0.5% over
+the capital on the path and 3.6% at the flat mean, so 2017 is charged
+$303m against $69m; 2021's line is 0.08% over a mark the 2020 charge
+reset, against 1.78%, so 2021 is charged $1,612m against $1,491m; and
+2024 is not charged at all, because the line compounds 1.68%, 5.02% and
+5.14% through 2022-2024 to 12.2% over the 2021 mark and 2024's excess
+over that mark is 7.8%, where the flat mean's line is 5.4% and charges
+$190m. Across the surface the path charges $39.6bn at zero-and-thirty
+with no clawback against $33.1bn at the flat mean and $30.9bn at 2% —
+over section 18's 2% row, not between it and the 5% row, and the
+prediction failed on that clause while holding on the other (the path
+charges 2016 or 2017 in 58 cells on the two unclawed arms against 44 on
+the 2% line and 46 at the flat mean). Then the terminal test: it bites the path's compounding
+hurdle in 14 cells of 40 at zero-and-thirty and 11 of 34 at
+two-and-twenty, where it bit the flat mean's in 7 and 7 and section 18
+found it bit the 2% line's in 5, and takes back $8.96bn and $2.62bn
+against $1.83bn and $0.57bn, so the path keeps $30.6bn and $10.65bn
+against the flat mean's $31.25bn and $10.97bn. At the $20bn fund the
+$2,554m charged stands $129m over a cap of $2,425m, and $129m comes
+back; the flat mean's $2,323m sits $92m under its cap and nothing does.
+A line that is nothing in the years the fund earned and 5% in the years
+it did not charges the manager's years whole and withholds the one the
+flat line charged, and compounds to the same lifetime line the test is
+run against; what it gave along the way it gives back at the end, with
+interest the escrow did not earn.
+
+So: section 22's tie was a property of the full rate and of the yearly
+clause, two documents both at their caps, and the stacked clause is at
+its cap in 1 window cell of 33 because the compounding line withheld
+2024 before the lifetime line could; a rate under the full one on the
+stacked clause is paid for in the years, 9.8% and 30.5% of the charges
+at two-and-twenty, and not at the end, because the end has nothing over
+the cap to take. And a hurdle that floats to the treasury rate is not a
+flat line of the same mean with a different name: it compounds to the
+same place and charges a different fund on the way there, lowest in the
+years this fund earned and highest in the year its mark was biggest, so
+on the yearly clause it exempts about what the flat mean exempts and on
+the compounding clause it charges $6.5bn more and keeps $0.6bn less.
+
+What this does not do: the floating line is one path, the decade this
+tape covers, and a decade whose rates were high in the years the fund
+earned would turn every sentence above round; the surface has one tape
+and cannot say which decade is typical. The flat 2% line is the file's
+and the flat mean is this section's, so the comparison nearest the path
+is on 1.78% and not on a rate anyone writes into a document. The escrow
+under the floating line is cash; a document that floats the hurdle to
+the treasury rate would put the escrow in treasuries too, and section
+22's path on the escrow and this section's path on the line have not
+been run together. And the stacked clause's interim test keeps $14.0bn
+of $30.6bn charged at the full rate and 5% — under half, where the
+terminal test keeps $19.3bn of $21.3bn — and the window under the
+interim test, where a refund in one December raises the mark the next
+line is read on, is not in this section's tables.
 
 ### What this still does not model
 

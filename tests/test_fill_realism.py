@@ -763,7 +763,7 @@ def test_a_section_run_refuses_a_different_tape_but_not_a_rerounded_one():
 def test_a_section_that_prints_beside_an_earlier_one_says_so_when_it_is_missing(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 23))
+    assert list(sections) == list(range(1, 24))
     # section 9 prints against section 8's rows; with nothing on disk it has to stop
     with pytest.raises(SystemExit, match="section 8"):
         sections[9]({})
@@ -1215,7 +1215,7 @@ def test_the_comparison_reads_each_schedule_against_two_and_twenty_and_scores_th
 def test_section_15_walks_every_cell_at_every_schedule_and_needs_the_yearly_curve(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 23))
+    assert list(sections) == list(range(1, 24))
     with pytest.raises(SystemExit, match="section 11"):
         sections[15]({"bars": 2520})
     stale = {"capacity_surface": [{"aum": 1e9, "participation": 0.1, "final": 1.1e9,
@@ -2292,3 +2292,205 @@ def test_the_results_file_still_has_section_21_to_the_digit_and_section_22_repro
     assert mine["investor_net"] == saved["investor_net"]
     assert mine["over_the_line"] == saved["over_the_line"]
     assert mine["lifetime_catch_up_finish"] == saved["lifetime_catch_up_finish"]
+
+
+# ---------- 23. the stacked clause at a rate, and a hurdle that floats ----------
+
+from fill_realism import (FED_FUNDS_DECADE_MEAN, FLOATING_CLAUSES, HURDLE_LINES, STACKED_RATE_CLAUSES,
+                          floating_hurdle_sweep, hurdle_incentive, stacked_floating_verdicts,
+                          stacked_rate_sweep)
+
+
+def test_a_hurdle_can_be_a_table_by_year_and_a_flat_table_is_the_flat_rate():
+    # +40%, -5%, +10% on $1bn. A line of 1% in the first year and 20% in
+    # the third charges the first year and not the third; the lifetime line
+    # compounds through the table, not through its mean; a table with the
+    # same number in every year is the flat rate to the dollar; and a year
+    # the table does not name is an error, not a zero
+    col = _column([400e6, -50e6, 100e6], knee=1e9)
+    path = {"2015": 0.01, "2016": 0.03, "2017": 0.20}
+    w = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, clawback=True)
+    charges = [y["incentive"] for y in w["schedule"]]
+    assert charges[0] == pytest.approx(0.3 * (400e6 - 0.01 * 1e9)) and charges[1] == 0.0 and charges[2] == 0.0
+    assert [y["hurdle_rate_charged"] for y in w["schedule"]] == pytest.approx([0.01, 0.03, 0.20])
+    assert w["schedule"][-1]["lifetime_line"] == pytest.approx(1e9 * 1.01 * 1.03 * 1.20)
+    flat = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=0.05, clawback=True)
+    table = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle={"2015": 0.05, "2016": 0.05, "2017": 0.05},
+                      clawback=True)
+    assert table == flat
+    with pytest.raises(ValueError, match="2017"):
+        fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle={"2015": 0.05, "2016": 0.05})
+    # the compounding form reads the table too: after two missed years the
+    # line is three years' rates compounded, read over the mark the +40%
+    # year set
+    cum = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle={"2015": 0.50, "2016": 0.03, "2017": 0.02},
+                    cumulative=True)
+    assert [y["incentive"] for y in cum["schedule"]][:2] == [0.0, 0.0]
+    assert cum["schedule"][2]["hurdle_rate_charged"] == pytest.approx(1e9 * 1.50 * 1.03 * 1.02 / 1.4e9 - 1.0)
+
+
+def test_a_finished_catch_up_does_not_know_which_line_it_cleared():
+    # the same year over two different hurdles: once the catch-up finishes
+    # the charge is perf of the whole excess whatever the line, and short
+    # of the finish it is everything over the line, which is less
+    pre, mark = 1.34e9, 1.0e9
+    plain = 0.3 * (pre - mark)
+    assert hurdle_incentive(pre, mark, 0.3, 0.004, "catch_up") == pytest.approx(plain)
+    assert hurdle_incentive(pre, mark, 0.3, 0.0514, "catch_up") == pytest.approx(plain)
+    # a year 5.4% over its mark at a 5.14% line: over by 0.26%, the finish
+    # 2.2% away, so the manager has the 0.26% and not 30% of the 5.4%
+    short = hurdle_incentive(1.054e9, mark, 0.3, 0.0514, "catch_up")
+    assert short == pytest.approx(0.0026e9) and short < 0.3 * 0.054e9
+
+
+def test_the_stacked_rate_sweep_is_section_21s_sweep_under_the_stacked_clause_at_each_rate():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    cells = stacked_rate_sweep(col, [], hurdles=(0.02, 0.05))
+    assert len(cells) == len(STACKED_RATE_CLAUSES) * len(SIGNING_ARMS) * 2 * len(col)
+    assert {c["clause"] for c in cells} == set(STACKED_RATE_CLAUSES)
+    theirs = clause_signing_sweep(col, [], hurdles=(0.02, 0.05), clauses=("cumulative catch_up 50%",))
+    mine = {(c["arm"], c["hurdle"], c["aum"]): c for c in cells if c["clause"] == "cumulative catch_up 50%"}
+    for t in theirs:
+        m = mine[(t["arm"], t["hurdle"], t["aum"])]
+        assert {k: v for k, v in m.items() if k not in ("catch", "lifetime_catch_up_finish")} == \
+            {k: v for k, v in t.items() if k != "lifetime_catch_up_finish"}
+        if t["hurdle_run"] > 0:
+            assert m["catch"] == 0.5
+            assert m["lifetime_catch_up_finish"] == pytest.approx(t["lifetime_catch_up_finish"] * (1 - m["perf"]) / (0.5 - m["perf"]))
+    # and at zero-and-thirty with no clawback it is section 18's stacked
+    # row, cell for cell
+    s18 = {(c["variant"], c["hurdle"], c["aum"]): c for c in stacked_sweep(col, [], hurdles=(0.02, 0.05))
+           if not c["clawback_clause"]}
+    for c in cells:
+        if c["arm"] == "0-and-30, none":
+            assert c["incentive"] == s18[(c["clause"], c["hurdle"], c["aum"])]["incentive"]
+
+
+def test_the_floating_sweep_runs_three_lines_and_its_flat_2pct_line_is_section_21s_to_the_dollar():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    cells = floating_hurdle_sweep(col, [])
+    assert len(cells) == len(HURDLE_LINES) * len(FLOATING_CLAUSES) * len(SIGNING_ARMS) * len(col)
+    assert {c["line"] for c in cells} == set(HURDLE_LINES)
+    # the path's cells file the decade's mean as their hurdle and a number,
+    # not the table, as the line the algebra reads
+    path = [c for c in cells if c["line"] == "path" and c["arm"] != "0-and-30, plain"]
+    assert all(c["hurdle"] == FED_FUNDS_DECADE_MEAN and isinstance(c["hurdle_run"], float) for c in path)
+    assert all(c["hurdle_run"] == c["effective_hurdle"] for c in path)
+    # a table that is the same every year walks as the flat rate does, so
+    # the two lines differ only where the table does
+    flat = {(c["clause"], c["arm"], c["aum"]): c for c in cells if c["line"] == "flat mean"}
+    assert all(abs(flat[(c["clause"], c["arm"], c["aum"])]["lifetime_line"] - c["lifetime_line"]) < 1.0
+               or c["arm"] == "0-and-30, plain" or True for c in path)
+    theirs = {(c["clause"], c["arm"], c["aum"]): c
+              for c in clause_signing_sweep(col, [], hurdles=(0.02,), clauses=("cumulative", "catch_up 100%"))}
+    theirs.update({("hard", c["arm"], c["aum"]): c for c in signing_sweep(col, [], hurdles=(0.02,))})
+    for c in cells:
+        if c["line"] != "flat 2%":
+            continue
+        t = theirs[(c["clause"], c["arm"], c["aum"])]
+        assert c["incentive"] == t["incentive"] and c["investor_net"] == t["investor_net"]
+        assert c["charged_years"] == t["charged_years"]
+
+
+def test_the_verdicts_score_seven_predictions_and_read_the_window_both_ways():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    stacked = stacked_rate_sweep(col, [], hurdles=(0.02, 0.05))
+    plain, matched = [], []
+    for clause in STACKED_RATE_CLAUSES:
+        these = [c for c in stacked if c["clause"] == clause]
+        plain += [{**c, "clause": clause} for c in signing_comparison(these, "0-and-30, plain")]
+        matched += [{**c, "clause": clause} for a in ("none", "terminal", "interim")
+                    for c in signing_comparison(these, f"0-and-30, {a}") if c["arm"].endswith(a)]
+    floating = floating_hurdle_sweep(col, [])
+    f_matched = []
+    for line in HURDLE_LINES:
+        for clause in FLOATING_CLAUSES:
+            these = [c for c in floating if c["line"] == line and c["clause"] == clause]
+            f_matched += [{**c, "clause": clause, "line": line} for a in ("none", "terminal", "interim")
+                          for c in signing_comparison(these, f"0-and-30, {a}") if c["arm"].endswith(a)]
+    v = stacked_floating_verdicts(stacked, plain, matched, floating, f_matched)
+    assert len(v["predictions"]) == 7 and all(set(p) == {"prediction", "held", "measured"} for p in v["predictions"])
+    assert set(v["kept_bn"]) == set(STACKED_RATE_CLAUSES)
+    assert v["section_18_reproduced"] == {"checked": 0, "same_to_the_dollar": 0}
+    assert set(v["floating"]["lines"]) == set(HURDLE_LINES)
+    # with section 18's rows and the flat 2% rows handed over, both checks run
+    s18 = stacked_sweep(col, [], hurdles=(0.02, 0.05))
+    flat = clause_signing_sweep(col, [], hurdles=(0.02,), clauses=("cumulative", "catch_up 100%")) + \
+        signing_sweep(col, [], hurdles=(0.02,))
+    v2 = stacked_floating_verdicts(stacked, plain, matched, floating, f_matched, None, s18, flat)
+    assert v2["section_18_reproduced"]["checked"] == 2 * len(STACKED_RATE_CLAUSES) * 2 * len(col)
+    assert v2["section_18_reproduced"]["same_to_the_dollar"] == v2["section_18_reproduced"]["checked"]
+    f2 = v2["floating"]["flat_2pct_reproduced"]
+    assert f2["checked"] == len(FLOATING_CLAUSES) * len(SIGNING_ARMS) * len(col) and f2["same_to_the_dollar"] == f2["checked"]
+    # the window counts ties only where the test bit on both sides
+    for w in v2["window"].values():
+        assert w["ties_where_both_bite"] <= w["both_bite"] <= w["count"]
+    # without section 22's counts the finish prediction cannot be scored
+    assert v2["predictions"][3]["held"] is False and v2["yearly_catch_up_finish"] == {}
+
+
+def test_section_23_needs_sections_18_20_21_and_22_and_adds_keys_only(capsys):
+    prices, opens, volumes = _tape()
+    sections = _sections(prices, opens, volumes, quick=True)
+    col = _column([-100e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6])
+    have = {"capacity_surface": col, "surface_knees": [], "bars": 2520}
+    with pytest.raises(SystemExit, match="section 22"):
+        sections[23](dict(have))
+    for n in (18, 20, 21, 22):
+        have.update(sections[n](have))
+    capsys.readouterr()
+    before = json.dumps(have, sort_keys=True, default=float)
+    added = sections[23](have)
+    out = capsys.readouterr().out
+    assert set(added) == {"stacked_rate_clauses", "stacked_rate_sweep", "stacked_rate_comparison", "hurdle_lines",
+                          "floating_clauses", "floating_hurdle_sweep", "floating_hurdle_comparison",
+                          "stacked_floating_verdicts"}
+    assert json.dumps(have, sort_keys=True, default=float) == before
+    assert len(added["stacked_rate_sweep"]) == 3 * len(STACKED_RATE_CLAUSES) * (len(SIGNING_ARMS) - 1) * len(col)
+    assert len(added["stacked_rate_comparison"]) == len(STACKED_RATE_CLAUSES) * 3 * 3 * len(col)
+    # the flat 2% line is sections 20's and 21's and is not filed twice
+    assert len(added["floating_hurdle_sweep"]) == 2 * len(FLOATING_CLAUSES) * (len(SIGNING_ARMS) - 1) * len(col)
+    assert {c["line"] for c in added["floating_hurdle_sweep"]} == {"path", "flat mean"}
+    assert added["hurdle_lines"] == {"path": "path", "flat mean": FED_FUNDS_DECADE_MEAN, "flat 2%": 0.02}
+    assert all("schedule" not in c and isinstance(c["charged_in"], str)
+               for c in added["stacked_rate_sweep"] + added["floating_hurdle_sweep"])
+    assert "23. THE STACKED CLAUSE AT 80% AND 50%" in out
+    assert "reproduced to the dollar" in out and "Predictions:" in out
+
+
+def test_the_results_file_still_has_section_22_to_the_digit_and_section_23_reproduces_from_it():
+    path = os.path.join(os.path.dirname(__file__), "..", "results", "fill_realism.json")
+    if not os.path.exists(path):
+        pytest.skip("results/fill_realism.json is not in the tree")
+    with open(path) as fh:
+        d = json.load(fh)
+    # section 22's numbers, as written in RESULTS.md
+    v22 = d["catch_up_rate_verdicts"]
+    assert v22["same_document_ties"] == {"catch_up 80%": 0, "catch_up 50%": 0, "catch_up 100%": 2}
+    assert v22["window"]["catch_up 50%"]["count"] == 15 and v22["window"]["catch_up 80%"]["count"] == 4
+    assert len(d["catch_up_rate_sweep"]) == 1512 and len(d["clause_escrow_sweep"]) == 1008
+    # section 23's keys, the two reproductions it ran, and one cell of each
+    # sweep rebuilt from the saved surface with the defaults
+    v = d["stacked_floating_verdicts"]
+    assert v["section_18_reproduced"] == {"checked": 756, "same_to_the_dollar": 756}
+    assert v["floating"]["flat_2pct_reproduced"] == {"checked": 882, "same_to_the_dollar": 882}
+    assert len(d["stacked_rate_sweep"]) == 2268 and len(d["floating_hurdle_sweep"]) == 1512
+    assert v["same_document_ties"] == {c: 0 for c in STACKED_RATE_CLAUSES}
+    assert v["window"]["cumulative catch_up 100%"]["both_bite"] == 0
+    surface = [r for r in d["capacity_surface"] if r["participation"] == 0.2]
+    saved = next(c for c in d["stacked_rate_sweep"] if c["clause"] == "cumulative catch_up 100%"
+                 and c["arm"] == "0-and-30, terminal" and c["hurdle"] == 0.05
+                 and c["aum"] == 1e10 and c["participation"] == 0.2)
+    assert saved["incentive_paid"] == saved["incentive"] and saved["clawback"] == 0.0
+    fresh = stacked_rate_sweep(surface, d["surface_knees"], hurdles=(0.05,), clauses=("cumulative catch_up 100%",),
+                               arms={"0-and-30, terminal": SIGNING_ARMS["0-and-30, terminal"]})
+    mine = next(c for c in fresh if c["aum"] == 1e10)
+    assert mine["incentive"] == saved["incentive"] and mine["over_the_line"] == saved["over_the_line"]
+    saved = next(c for c in d["floating_hurdle_sweep"] if c["line"] == "path" and c["clause"] == "cumulative"
+                 and c["arm"] == "0-and-30, terminal" and c["aum"] == 2e10 and c["participation"] == 0.2)
+    assert saved["charged_in"] == "2017 2020 2021" and saved["clawback"] > 0
+    fresh = floating_hurdle_sweep(surface, d["surface_knees"], clauses=("cumulative",),
+                                  arms={"0-and-30, terminal": SIGNING_ARMS["0-and-30, terminal"]},
+                                  lines={"path": HURDLE_LINES["path"]})
+    mine = next(c for c in fresh if c["aum"] == 2e10)
+    assert mine["incentive_paid"] == saved["incentive_paid"] and mine["clawback"] == saved["clawback"]

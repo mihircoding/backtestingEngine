@@ -234,20 +234,39 @@ finish the cap is the slice with the escrow in it, so the manager keeps
 100% of the growth to the dollar in 18 cells of 18 and the investor gets
 the cash arm's dollars back, and the one thing the growth does for the
 investor is lift four funds over an 8% line — to pay them exactly the
-line.
+line. The twentieth runs the stacked clause — the compounding hurdle with
+the catch-up on top — at 80% and 50% under the same seven arms, and floats
+the hurdle to the decade's own fed funds rate instead of a fixed 2%, 5% or
+8%. The tie needed the yearly clause as much as the full rate: the
+compounding line withholds 2024 before the lifetime line can, so the
+zero-and-thirty document sits under its cap in every window cell and is
+paid its charges, not the line, and the two documents tie in 0 cells of
+33 at any rate. A rate on the stacked clause is a share of every year's
+charge and not of the slice at the end — at two-and-twenty the charges
+fall 9.8% and 30.5% and the kept carry falls by the same, where the
+yearly clause's charges moved 1% and its kept carry 39%. And the floating
+line is lowest in the years this fund earned and highest in 2024, read on
+the decade's biggest mark: on the yearly hurdle it charges about what a
+flat line at its own 1.78% mean charges, cell for cell less in 45 of 54,
+and on the compounding hurdle it hands the manager 2017 and 2021 nearly
+whole, withholds 2024, charges $6.5bn more across the surface, and has
+$9.0bn taken back by a lifetime test that compounds to the same place —
+so it keeps $0.6bn less. Two lines that compound to the same place do not
+put the same fund there.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-488 tests.
+502 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 488 passed
+python -m pytest -q                 # 502 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
 python fill_realism.py --section 12   # re-run one section, keep the rest
 python fill_realism.py --section 21   # the clauses under the clawback at two-and-twenty
 python fill_realism.py --section 22   # the catch-up at 80% and 50%, and the escrow path on the other two clauses
+python fill_realism.py --section 23   # the stacked clause at 80% and 50%, and a hurdle that floats to the treasury rate
 
 # the strategy side
 python run_backtest.py              # synthetic + SPY, writes engine_backtest.png
