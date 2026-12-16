@@ -252,14 +252,28 @@ and on the compounding hurdle it hands the manager 2017 and 2021 nearly
 whole, withholds 2024, charges $6.5bn more across the surface, and has
 $9.0bn taken back by a lifetime test that compounds to the same place —
 so it keeps $0.6bn less. Two lines that compound to the same place do not
-put the same fund there.
+put the same fund there. The twenty-first puts the path on the line and
+on the escrow together, and hands the decade's ten rates to other years
+— reversed, sorted, shuffled, and the six highest on the six years the
+fund earned. Under the compounding hurdle an escrow that earns the line's
+own rates is the lifetime cap to the dollar in every fund that ends on
+its line, 24 cells of 24, because the charges deflated by the line
+telescope to the cap; the test returns exactly 30% of the end-of-life
+shortfall under the compounding line, and nothing else, so section 22's
+clawback on that clause was the escrow earning rates the line did not
+compound at. The order of the rates is the whole of the yearly hurdle's
+charge — $37.3bn to $58.8bn across nine lines that compound to the same
+119% — and 0.5% of what the manager keeps under the lifetime test, which
+is perf of what stands over a line every order draws in the same place.
+And this decade's rates came after the charges and under the fund's
+earning years: the escrow's best case and the compounding line's worst.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-502 tests.
+510 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 502 passed
+python -m pytest -q                 # 519 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
@@ -267,6 +281,7 @@ python fill_realism.py --section 12   # re-run one section, keep the rest
 python fill_realism.py --section 21   # the clauses under the clawback at two-and-twenty
 python fill_realism.py --section 22   # the catch-up at 80% and 50%, and the escrow path on the other two clauses
 python fill_realism.py --section 23   # the stacked clause at 80% and 50%, and a hurdle that floats to the treasury rate
+python fill_realism.py --section 24   # the path on the line and on the escrow together, and the decade's rates handed to other years
 
 # the strategy side
 python run_backtest.py              # synthetic + SPY, writes engine_backtest.png

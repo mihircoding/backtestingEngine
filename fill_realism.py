@@ -5199,6 +5199,776 @@ def print_stacked_floating(stacked: list[dict], floating: list[dict], verdicts: 
         print(f"   {'held' if p['held'] else 'FAILED':>6}  {p['prediction']}: {p['measured']}")
 
 
+FLOATING_DOCUMENTS = {
+    # name: (hurdle, escrow, escrow rate). The first is sections 20's and
+    # 21's document, the second section 22's escrow path on their line, the
+    # third section 23's line with the escrow in cash; all three are in the
+    # file and are rerun here so the harness is checked against them before
+    # the fourth, which floats both, is read
+    "flat 2%, cash": (0.02, "cash", 0.0),
+    "flat 2%, escrow path": (0.02, "treasury", FED_FUNDS_BY_YEAR),
+    "path, cash": (FED_FUNDS_BY_YEAR, "cash", 0.0),
+    "path, escrow path": (FED_FUNDS_BY_YEAR, "treasury", FED_FUNDS_BY_YEAR),
+}
+DOCUMENT_KEYS = CELL_KEYS + ("document",)
+# the years section 23 found the clauses charge on this tape, in the order
+# of the mark they were read on, biggest first: 2024 is read on the 2021
+# mark and stands over it, 2021 is the decade's biggest charged year
+CHARGED_YEARS_BY_MARK = ("2024", "2021", "2020", "2019", "2017", "2016")
+PERMUTATION_SEEDS = (1, 2, 3)
+PERMUTATION_ARMS = ("0-and-30, none", "0-and-30, terminal", "2-and-20, none", "2-and-20, terminal")
+PERMUTATION_KEYS = ("line", "escrow", "clause", "arm", "aum", "participation", "incentive",
+                    "incentive_paid", "clawback", "escrow_value", "over_the_line", "charged_in")
+
+
+def permuted_paths(path: dict = FED_FUNDS_BY_YEAR, seeds=PERMUTATION_SEEDS,
+                   by_mark=CHARGED_YEARS_BY_MARK) -> dict:
+    """The decade's rates handed to other years: the same ten numbers, so
+    every line compounds to the same lifetime line to within the bars a
+    year has, and a different number in each year.
+
+    reversed      2024's rate in 2015, 2015's in 2024
+    ascending     lowest first, so the decade ends at 5%
+    descending    highest first
+    earned high   the six charged years get the six highest rates, the
+                  biggest mark the highest: section 23's "a decade whose
+                  rates were high in the years the fund earned"
+    earned low    the mirror: the charged years get the six lowest, the
+                  biggest mark the lowest, which is nearly the real path
+                  but for 2024
+    seed N        numpy's permutation at that seed
+    """
+    years = sorted(path)
+    rates = [path[y] for y in years]
+    out = {"reversed": dict(zip(years, rates[::-1])),
+           "ascending": dict(zip(years, sorted(rates))),
+           "descending": dict(zip(years, sorted(rates, reverse=True)))}
+    rest = [y for y in years if y not in by_mark]
+    high, low = sorted(rates, reverse=True), sorted(rates)
+    out["earned high"] = {**dict(zip(by_mark, high[:len(by_mark)])), **dict(zip(rest, high[len(by_mark):]))}
+    out["earned low"] = {**dict(zip(by_mark, low[:len(by_mark)])), **dict(zip(rest, low[len(by_mark):]))}
+    for seed in seeds:
+        perm = np.random.default_rng(seed).permutation(len(rates))
+        out[f"seed {seed}"] = dict(zip(years, [rates[i] for i in perm]))
+    return {k: {y: v[y] for y in years} for k, v in out.items()}
+
+
+def floating_escrow_sweep(rows: list[dict], knees: list[dict], clauses=FLOATING_CLAUSES,
+                          arms=SIGNING_ARMS, documents=FLOATING_DOCUMENTS) -> list[dict]:
+    """The path on the line and the path on the escrow together: section
+    21's seven arms under the yearly hard hurdle, the compounding hurdle
+    and the catch-up, with the hurdle at the decade's fed funds by calendar
+    year AND the paid carry earning the same rates while it waits for the
+    test - which is what a document that floats the hurdle to the treasury
+    rate does with the escrow - against the three documents the file has:
+    the flat 2% line with the escrow in cash (sections 20 and 21), the flat
+    2% line with the escrow on the path (sections 21 and 22, at
+    zero-and-thirty under the terminal test; the other arms are new), and
+    the path on the line with the escrow in cash (section 23).
+
+    Section 22 ran the escrow path on the clauses at a flat 2% line and
+    section 23 ran the floating line with the escrow in cash, and section
+    23 closed saying the two had not been run together. The three
+    documents in the file are rerun and checked to the dollar before the
+    fourth is read.
+
+    Predictions, written first.
+
+    THE ESCROW GROWS MORE UNDER THE PATH LINE, AND THE MANAGER KEEPS 30%
+    OF IT. The escrow's growth is each charge times the rates of the years
+    after it, and section 23 found the path line charges 2016 in 12 cells
+    the 2% line did not and drops 2024, which waits for nothing, in 5. So
+    on the hard hurdle at zero-and-thirty under the terminal test the
+    escrow's growth over the charges is a median between 9% and 13% of
+    them, above the 9.0% section 21 found under the 2% line; and since the
+    cash test bites in 42 of 42 there and 37 of 37 at two-and-twenty, the
+    manager keeps 30% of the growth more than in cash, to the dollar, in
+    42 of 42 and 37 of 37.
+
+    THE ESCROW TURNS THE PATH'S COMPOUNDING CLAWBACK ON. Section 23 found
+    the path line's compounding charges stand over their cap in 14 cells of
+    40 at zero-and-thirty and 11 of 34 at two-and-twenty; section 22 found
+    the escrow path turned the 2% line's test on in 35 of 35 at a 2%
+    hurdle, because the room under the cap is a few percent of the charges
+    and 70% of a 9% growth is more. So with both floating the terminal test
+    bites in at least 35 of 40 at zero-and-thirty and 28 of 34 at
+    two-and-twenty, the manager keeps more than in cash in every charged
+    cell on both schedules, and across the surface at zero-and-thirty he
+    keeps between $31.5bn and $34bn against the $30.6bn of section 23.
+
+    THE TWO PATHS TOGETHER KEEP THE MOST, AND THE ESCROW'S PATH IS WORTH
+    MORE THAN THE LINE'S ON THE CATCH-UP. At zero-and-thirty under the
+    terminal test the kept carry across the surface orders both > line
+    alone > escrow alone > flat 2% on the hard hurdle and on the
+    compounding hurdle, and both > escrow alone > line alone > flat on the
+    catch-up, where section 23 found the line alone added $1.4bn and
+    section 22 found the escrow alone added $2.5bn; at two-and-twenty both
+    keeps more than flat on all three clauses. On the hard hurdle the two
+    moves add: (both - flat) is within 20% of (line alone - flat) +
+    (escrow alone - flat) at both schedules.
+
+    THE INTERIM TEST WITH THE ESCROW EARNING. Section 22 said the interim
+    arm with an earning escrow was in no table. Every December's test is on
+    the escrow's value and the cap rises 30% of it on the hard hurdle and
+    all of it under an unfinished catch-up, so the manager keeps more than
+    in cash in every charged cell of the interim arms on all three clauses
+    at both schedules, and the interim arm still keeps less than the
+    terminal arm on every clause at both schedules.
+    """
+    knee_at = {k["participation"]: k for k in knees}
+    out = []
+    for rate in sorted({r["participation"] for r in rows}):
+        col = sorted((r for r in rows if r["participation"] == rate), key=lambda r: r["aum"])
+        knee = knee_at.get(rate, {}).get("knee_aum")
+        for document, (h, escrow, er) in documents.items():
+            label = FED_FUNDS_DECADE_MEAN if isinstance(h, dict) else h
+            for clause in clauses:
+                for arm, (mgmt, perf, claw, hurdled) in arms.items():
+                    for r in col:
+                        form = clause if hurdled else "hard"
+                        w = fund_walk(col, r["aum"], knee, mgmt, perf, hurdle=h if hurdled else 0.0,
+                                      clawback=claw, escrow=escrow, escrow_rate=er, **_variant(form))
+                        c = _signing_row(w, r, knee, rate, h if hurdled else 0.0, arm, mgmt, perf,
+                                         claw, escrow, "path" if isinstance(er, dict) else er, label, form)
+                        life = w["schedule"][-1]["lifetime_line"] / r["aum"]
+                        kw = _variant(form)
+                        if isinstance(c["hurdle_run"], dict):
+                            c["hurdle_run"] = c["effective_hurdle"]
+                        c.update({
+                            "clause": clause, "document": document,
+                            "end_under_the_compounding_line": end_under_the_compounding_line(w)
+                            if kw.get("cumulative") and claw == "terminal" else None,
+                            "over_the_line": w["final_nav"] + w["incentive"] - r["aum"] * life,
+                            "lifetime_catch_up_finish": lifetime_catch_up_finish(
+                                r["aum"], life, perf, kw.get("catch", 1.0)) if kw["form"] == "catch_up" else None,
+                        })
+                        out.append(c)
+    return out
+
+
+def permuted_line_sweep(rows: list[dict], knees: list[dict], paths: dict | None = None,
+                        clauses=FLOATING_CLAUSES, arms=PERMUTATION_ARMS,
+                        escrows=("cash", "path")) -> list[dict]:
+    """Section 23's floating line with the decade's rates handed to other
+    years: each permutation in `paths` (permuted_paths() by default) on the
+    three clauses, at zero-and-thirty and two-and-twenty with no clawback
+    and with the terminal one, the escrow in cash as section 23 had it and
+    - on the terminal arms - on the same permuted path, as the document
+    that floats both would.
+
+    Section 23 closed saying every sentence it wrote about the floating
+    line was about one path, lowest in the years this fund earned, and a
+    decade whose rates were high in those years would turn every sentence
+    round. This asks which of them.
+
+    Predictions, written first.
+
+    THE HARD HURDLE'S EXEMPTION IS THE RATE TIMES THE MARK, AND THE MARKS
+    RISE. A yearly hard hurdle exempts perf x h x mark in each charged
+    year, and the marks rise through the decade, so the permutations with
+    the high rates early exempt least: the reversed and descending paths
+    charge more than the real path's $51.5bn at zero-and-thirty with no
+    clawback, and the earned-high path, with 5.1% and 5.0% on 2024 and
+    2021, charges at least 10% less than the flat mean's $46.9bn. The
+    clauses keep their order under every permutation: catch-up over hard
+    over compounding in the charges across the surface at zero-and-thirty
+    with no clawback, 8 of 8, because the catch-up's charge is never under
+    the hard hurdle's in any year and the compounding line is never under
+    the yearly one.
+
+    THE COMPOUNDING HURDLE IS THE CLAUSE THE ORDER MOVES. On the hard
+    hurdle and the catch-up every year is its own test and the exemption
+    is a rate on a mark, so the charges across the nine lines (the real
+    path and eight permutations) span under 30% from the lowest to the
+    highest; on the compounding hurdle the line compounds through every
+    missed year and whether 2024 is charged at all depends on which three
+    rates land on 2022-2024, so the span is over 50%.
+
+    THE LIFETIME LINE IS THE SAME AND THE KEPT CARRY ON THE HARD HURDLE
+    NEARLY SO. Every permutation compounds to within 0.1 points of capital
+    of the real path's 119.05%, the hard hurdle's terminal test bites in 42
+    of 42 under every one of them, and what it leaves is the cap read on a
+    fund the charges changed, which section 23 found moves by up to 1.3% of
+    capital under the knee: the kept carry across the surface on the hard
+    hurdle at zero-and-thirty is within 5% of the real path's $32.0bn
+    under 8 of 8 permutations, and on the compounding hurdle it spans more
+    than 20% from the lowest to the highest.
+
+    THE ESCROW'S PATH IS WORTH MOST WHEN THE HIGH RATES COME LAST. The
+    charges wait through the years after them, which is mostly 2022-2024,
+    so under the ascending path the escrow's growth on the hard hurdle at
+    zero-and-thirty is a median over 10% of the charges and under the
+    descending path under 3%, with the real path's between; and under
+    every permutation the manager keeps 30% of the growth more than in
+    cash in every hard-hurdle cell under the terminal test, to the dollar.
+    """
+    if paths is None:
+        paths = permuted_paths()
+    knee_at = {k["participation"]: k for k in knees}
+    out = []
+    for rate in sorted({r["participation"] for r in rows}):
+        col = sorted((r for r in rows if r["participation"] == rate), key=lambda r: r["aum"])
+        knee = knee_at.get(rate, {}).get("knee_aum")
+        for line, path in paths.items():
+            label = float(np.mean(list(path.values())))
+            for escrow in escrows:
+                for clause in clauses:
+                    for arm in arms:
+                        mgmt, perf, claw, hurdled = SIGNING_ARMS[arm]
+                        if escrow == "path" and not claw:
+                            continue    # the escrow is nothing to an arm with no test
+                        kind, er = ("treasury", path) if escrow == "path" else ("cash", 0.0)
+                        for r in col:
+                            w = fund_walk(col, r["aum"], knee, mgmt, perf, hurdle=path, clawback=claw,
+                                          escrow=kind, escrow_rate=er, **_variant(clause))
+                            c = _signing_row(w, r, knee, rate, path, arm, mgmt, perf, claw, kind,
+                                             escrow, label, clause)
+                            life = w["schedule"][-1]["lifetime_line"] / r["aum"]
+                            c["hurdle_run"] = c["effective_hurdle"]
+                            c.update({"clause": clause, "line": line, "escrow": escrow,
+                                      "end_under_the_compounding_line": end_under_the_compounding_line(w)
+                                      if _variant(clause).get("cumulative") and claw == "terminal" else None,
+                                      "over_the_line": w["final_nav"] + w["incentive"] - r["aum"] * life})
+                            out.append(c)
+    return out
+
+
+def interim_window(cells: list[dict], clause: str) -> dict:
+    """Section 22's window - both schedules over the lifetime line and short
+    of the catch-up's finish - read on the interim arms instead of the
+    terminal ones, from a sweep's saved rows. The gap is scored against
+    (1 - c) of the slice as before; under the interim test the refunds went
+    into the fund along the way, so the identity is not expected to hold.
+
+    Prediction, written first. THE INTERIM WINDOW IS THE TERMINAL'S WITHIN
+    THREE CELLS, AND NOTHING IN IT TIES OR HOLDS. With the escrow in cash
+    the NAV with the escrow put back is the same under either test except
+    where a refund resized a book under its knee, so each clause's window
+    under the interim test has the terminal's count within three at every
+    rate (section 22's 2, 4, 15 on the yearly clause, section 23's 7, 7, 19
+    on the stacked one); the identity holds in under half of the cells on
+    every clause and rate, and there are no ties to the dollar, because the
+    refunds compound in two books of different size.
+    """
+    tol = lambda c: 1e-6 * max(c["incentive_paid"], 1.0)
+    catch = _variant(clause)["catch"] if "catch_up" in clause else 1.0
+    lo = {(c["hurdle"], c["aum"], c["participation"]): c for c in cells
+          if c.get("clause", "hard") == clause and c["arm"] == "0-and-30, interim"}
+    hi = {(c["hurdle"], c["aum"], c["participation"]): c for c in cells
+          if c.get("clause", "hard") == clause and c["arm"] == "2-and-20, interim"}
+    rows = []
+    for k, c in hi.items():
+        r = lo.get(k)
+        if r is None or c["lifetime_catch_up_finish"] is None:
+            continue
+        if (0.0 < c["over_the_line"] <= c["lifetime_catch_up_finish"]
+                and 0.0 < r["over_the_line"] <= r["lifetime_catch_up_finish"]):
+            gap = c["investor_net"] - r["investor_net"]
+            slice_gap = (1.0 - catch) * (c["over_the_line"] - r["over_the_line"])
+            rows.append({"hurdle": k[0], "aum": k[1], "participation": k[2],
+                         "over_the_line_0_and_30": r["over_the_line"], "over_the_line_2_and_20": c["over_the_line"],
+                         "investor_net_over_base": gap, "one_minus_catch_of_the_slice": slice_gap,
+                         "holds": abs(gap - slice_gap) < 1e-6 * max(abs(slice_gap), 1.0) + 1e-3,
+                         "both_bite": c["clawback"] > tol(c) and r["clawback"] > tol(r),
+                         "tie": abs(gap) < 1.0})
+    return {"cells": sorted(rows, key=lambda x: (x["hurdle"], x["aum"], x["participation"])),
+            "count": len(rows), "holds": sum(x["holds"] for x in rows),
+            "both_bite": sum(x["both_bite"] for x in rows), "ties": sum(x["tie"] for x in rows)}
+
+
+def end_under_the_compounding_line(w: dict) -> float:
+    """How far the fund ended under its own compounding hurdle line, before
+    the terminal test: zero in a year that was charged, since the line
+    resets to the NAV the charge left, and the line compounded from the
+    last charged NAV less the final NAV otherwise. Read off the walk's
+    schedule for a terminal arm, where nothing but the test moved the NAV
+    after the last year."""
+    last = w["schedule"][-1]
+    if last["incentive"] > 0.0 or len(w["schedule"]) < 2:
+        return 0.0
+    line = w["schedule"][-2]["high_water_mark"] * (1.0 + last["hurdle_rate_charged"])
+    return max(line - (w["final_nav"] - w["clawback"]), 0.0)
+
+
+def floating_escrow_verdicts(documents: list[dict], permuted: list[dict],
+                             section_23: list[dict] | None = None,
+                             escrow_path_rows: list[dict] | None = None,
+                             flat_rows: list[dict] | None = None,
+                             interim: dict | None = None,
+                             terminal_windows: dict | None = None) -> dict:
+    """The predictions in floating_escrow_sweep's, permuted_line_sweep's and
+    interim_window's docstrings, scored. `section_23` is its floating sweep
+    (the path line in cash), `escrow_path_rows` sections 21's and 22's
+    escrow path at the 2% line, `flat_rows` sections 20's and 21's cells,
+    for the reproduction checks; `interim` the interim windows by clause
+    and `terminal_windows` the terminal ones sections 22 and 23 filed."""
+    tol = lambda c: 1e-6 * max(c["incentive_paid"], 1.0)
+    arms = [a for a in SIGNING_ARMS if a != "0-and-30, plain"]
+    dby = {}
+    for c in documents:
+        dby.setdefault((c["document"], c["clause"], c["arm"]), {})[(c["aum"], c["participation"])] = c
+    dof = lambda doc, clause, a: dby.get((doc, clause, a), {})
+    docs = [d for d in FLOATING_DOCUMENTS if any(x["document"] == d for x in documents)]
+    clauses = [c for c in FLOATING_CLAUSES if any(x["clause"] == c for x in documents)]
+    both, line_only, escrow_only, flat = "path, escrow path", "path, cash", "flat 2%, escrow path", "flat 2%, cash"
+
+    # ---- reproductions ----
+    same = lambda a, b, keys: all(abs(a[k] - b[k]) < 1e-6 for k in keys)
+    repro = {"section_23_path_line": {"checked": 0, "same_to_the_dollar": 0},
+             "sections_21_22_escrow_path": {"checked": 0, "same_to_the_dollar": 0},
+             "sections_20_21_flat": {"checked": 0, "same_to_the_dollar": 0}}
+    if section_23:
+        theirs = {(c["clause"], c["arm"], c["aum"], c["participation"]): c for c in section_23 if c["line"] == "path"}
+        for clause in clauses:
+            for a in arms:
+                for k, c in dof(line_only, clause, a).items():
+                    t = theirs.get((clause, a, *k))
+                    if t is not None:
+                        repro["section_23_path_line"]["checked"] += 1
+                        repro["section_23_path_line"]["same_to_the_dollar"] += same(
+                            t, c, ("incentive", "incentive_paid", "clawback", "investor_net"))
+    if escrow_path_rows:
+        theirs = {(c.get("clause", "hard"), c["aum"], c["participation"]): c
+                  for c in escrow_path_rows if c["hurdle"] == 0.02 and c["arm"] == "treasury path"}
+        for clause in clauses:
+            for k, c in dof(escrow_only, clause, "0-and-30, terminal").items():
+                t = theirs.get((clause, *k))
+                if t is not None:
+                    repro["sections_21_22_escrow_path"]["checked"] += 1
+                    repro["sections_21_22_escrow_path"]["same_to_the_dollar"] += same(
+                        t, c, ("incentive", "incentive_paid", "clawback", "escrow_value"))
+    if flat_rows:
+        theirs = {(c.get("clause", "hard"), c["arm"], c["aum"], c["participation"]): c
+                  for c in flat_rows if c["hurdle"] == 0.02}
+        for clause in clauses:
+            for a in SIGNING_ARMS:
+                for k, c in dof(flat, clause, a).items():
+                    t = theirs.get((clause, a, *k))
+                    if t is not None:
+                        repro["sections_20_21_flat"]["checked"] += 1
+                        repro["sections_20_21_flat"]["same_to_the_dollar"] += same(
+                            t, c, ("incentive", "investor_net"))
+    # the arms with no test do not see the escrow: a check, not a prediction
+    no_test = {"checked": 0, "same": 0}
+    for clause in clauses:
+        for a in ("0-and-30, none", "2-and-20, none"):
+            for k, c in dof(both, clause, a).items():
+                t = dof(line_only, clause, a).get(k)
+                if t is not None:
+                    no_test["checked"] += 1
+                    no_test["same"] += same(t, c, ("incentive", "investor_net"))
+
+    # ---- the four documents ----
+    kept = {doc: {clause: {a: sum(c["incentive"] for c in dof(doc, clause, a).values()) / 1e9 for a in arms}
+                  for clause in clauses} for doc in docs}
+    charged = {doc: {clause: {a: sum(c["incentive_paid"] for c in dof(doc, clause, a).values()) / 1e9 for a in arms}
+                     for clause in clauses} for doc in docs}
+    returned = {doc: {clause: {a: sum(c["clawback"] for c in dof(doc, clause, a).values()) / 1e9 for a in arms}
+                      for clause in clauses} for doc in docs}
+    bites = {doc: {clause: {a: [sum(1 for c in dof(doc, clause, a).values() if c["clawback"] > tol(c)),
+                                sum(1 for c in dof(doc, clause, a).values() if c["incentive_paid"] > 0)]
+                            for a in arms if "none" not in a} for clause in clauses} for doc in docs}
+    # growth and the 30% identity, document against its cash twin
+    growth = {}
+    for clause in clauses:
+        for doc, twin in ((both, line_only), (escrow_only, flat)):
+            for a in ("0-and-30, terminal", "2-and-20, terminal", "0-and-30, interim", "2-and-20, interim"):
+                mine, cash = dof(doc, clause, a), dof(twin, clause, a)
+                g = sorted(c["escrow_value"] / c["incentive_paid"] - 1.0 for c in mine.values() if c["incentive_paid"] > 0)
+                d = {"charged": len(g), "growth_median": float(np.median(g)) if g else None,
+                     "growth_range": [g[0], g[-1]] if g else None,
+                     "keeps_perf_of_growth_where_both_bite": 0, "both_bite": 0,
+                     "keeps_perf_of_growth_where_both_keep": 0, "both_keep": 0,
+                     "keeps_all_the_growth_short_of_the_finish": 0, "short_of_the_finish": 0,
+                     "keeps_all_the_growth": 0,
+                     "keeps_more_than_cash": 0, "cash_keeps": 0, "returned_more_than_cash": 0,
+                     "returned_same_as_cash": 0, "newly_bites": 0, "lifted_over_the_line": 0}
+                for k, c in mine.items():
+                    t = cash.get(k)
+                    if t is None or c["incentive_paid"] <= 0:
+                        continue
+                    gr = c["escrow_value"] - c["incentive_paid"]
+                    extra = c["incentive"] - t["incentive"]
+                    bit_c, bit_t = c["clawback"] > tol(c), t["clawback"] > tol(t)
+                    d["keeps_more_than_cash"] += extra > tol(c)
+                    d["cash_keeps"] += t["incentive"] > 0
+                    d["keeps_all_the_growth"] += abs(extra - gr) < tol(c) and gr > 0
+                    d["returned_more_than_cash"] += c["clawback"] > t["clawback"] + tol(c)
+                    d["returned_same_as_cash"] += abs(c["clawback"] - t["clawback"]) < tol(c)
+                    d["newly_bites"] += bit_c and not bit_t
+                    d["lifted_over_the_line"] += t["returned_everything"] and not c["returned_everything"]
+                    if bit_c and bit_t:
+                        d["both_bite"] += 1
+                        d["keeps_perf_of_growth_where_both_bite"] += abs(extra - c["perf"] * gr) < tol(c)
+                        if c["incentive"] > 0 and t["incentive"] > 0:
+                            d["both_keep"] += 1
+                            d["keeps_perf_of_growth_where_both_keep"] += abs(extra - c["perf"] * gr) < tol(c)
+                    if clause.startswith("catch_up"):
+                        short = lambda x: 0.0 < x["over_the_line"] <= x["lifetime_catch_up_finish"]
+                        if short(c) and short(t) and bit_c and bit_t:
+                            d["short_of_the_finish"] += 1
+                            d["keeps_all_the_growth_short_of_the_finish"] += abs(extra - gr) < tol(c)
+                growth.setdefault(doc, {}).setdefault(clause, {})[a] = d
+    # the ordering of the four and the additivity, terminal arms
+    order = {}
+    for clause in clauses:
+        for a in ("0-and-30, terminal", "2-and-20, terminal"):
+            k = {doc: kept[doc][clause][a] for doc in docs}
+            ranked = sorted(k, key=lambda d: -k[d])
+            add = (k[line_only] - k[flat]) + (k[escrow_only] - k[flat]) if all(d in k for d in (line_only, escrow_only, flat)) else None
+            order.setdefault(clause, {})[a] = {
+                "kept_bn": k, "ranked": ranked,
+                "both_over_flat": k[both] - k[flat] if both in k and flat in k else None,
+                "sum_of_each_alone_over_flat": add,
+                "within_20pct": (add is not None and add != 0.0 and abs((k[both] - k[flat]) / add - 1.0) <= 0.2)}
+    interim_v = {}
+    for clause in clauses:
+        for s in ("0-and-30", "2-and-20"):
+            interim_v.setdefault(clause, {})[s] = {
+                "interim_kept_bn": kept[both][clause][f"{s}, interim"],
+                "terminal_kept_bn": kept[both][clause][f"{s}, terminal"],
+                "interim_under_terminal": kept[both][clause][f"{s}, interim"] < kept[both][clause][f"{s}, terminal"],
+                "keeps_more_than_cash": [growth[both][clause][f"{s}, interim"]["keeps_more_than_cash"],
+                                         growth[both][clause][f"{s}, interim"]["charged"]]}
+
+    # ---- the permutations ----
+    pby = {}
+    for c in permuted:
+        pby.setdefault((c["line"], c["escrow"], c["clause"], c["arm"]), {})[(c["aum"], c["participation"])] = c
+    pof = lambda line, escrow, clause, a: pby.get((line, escrow, clause, a), {})
+    lines = []
+    for c in permuted:
+        if c["line"] not in lines:
+            lines.append(c["line"])
+    p_arms = [a for a in PERMUTATION_ARMS if any(x["arm"] == a for x in permuted)]
+    # the real path's column is the document sweep's "path, cash" rows
+    for clause in clauses:
+        for a in p_arms:
+            pby[("path", "cash", clause, a)] = dof(line_only, clause, a)
+        for a in ("0-and-30, terminal", "2-and-20, terminal"):
+            pby[("path", "path", clause, a)] = dof(both, clause, a)
+    all_lines = ["path"] + lines
+    p_charged = {line: {clause: {a: sum(c["incentive_paid"] for c in pof(line, "cash", clause, a).values()) / 1e9
+                                 for a in p_arms} for clause in clauses} for line in all_lines}
+    p_kept = {line: {clause: {a: sum(c["incentive"] for c in pof(line, "cash", clause, a).values()) / 1e9
+                              for a in p_arms} for clause in clauses} for line in all_lines}
+    p_kept_escrow = {line: {clause: {a: sum(c["incentive"] for c in pof(line, "path", clause, a).values()) / 1e9
+                                     for a in ("0-and-30, terminal", "2-and-20, terminal")}
+                            for clause in clauses} for line in all_lines}
+    p_bites = {line: {clause: {a: [sum(1 for c in pof(line, "cash", clause, a).values() if c["clawback"] > tol(c)),
+                                   sum(1 for c in pof(line, "cash", clause, a).values() if c["incentive_paid"] > 0)]
+                               for a in ("0-and-30, terminal", "2-and-20, terminal")}
+                      for clause in clauses} for line in all_lines}
+    p_line = {}
+    for line in all_lines:
+        c = next(iter(pof(line, "cash", "hard", "0-and-30, terminal").values()), None)
+        p_line[line] = c["lifetime_line"] / c["aum"] if c else None
+    p_years = {line: {clause: sorted({y for c in pof(line, "cash", clause, "0-and-30, none").values()
+                                      for y in c["charged_years"]}) for clause in clauses} for line in all_lines}
+    charges_2024 = {line: {clause: sum(1 for c in pof(line, "cash", clause, "0-and-30, none").values()
+                                       if "2024" in c["charged_years"]) for clause in clauses} for line in all_lines}
+    a0 = "0-and-30, none"
+    span = {clause: {"low": min(p_charged[l][clause][a0] for l in all_lines),
+                     "high": max(p_charged[l][clause][a0] for l in all_lines),
+                     "lowest": min(all_lines, key=lambda l: p_charged[l][clause][a0]),
+                     "highest": max(all_lines, key=lambda l: p_charged[l][clause][a0])} for clause in clauses}
+    for clause, d in span.items():
+        d["span"] = d["high"] / d["low"] - 1.0 if d["low"] else None
+    clause_order = {line: (p_charged[line].get("catch_up 100%", {}).get(a0, 0) >= p_charged[line].get("hard", {}).get(a0, 0)
+                           >= p_charged[line].get("cumulative", {}).get(a0, 0)) for line in all_lines}
+    kept_span = {clause: {a: {"low": min(p_kept[l][clause][a] for l in all_lines),
+                              "high": max(p_kept[l][clause][a] for l in all_lines)}
+                          for a in ("0-and-30, terminal", "2-and-20, terminal")} for clause in clauses}
+    within_5 = {line: abs(p_kept[line]["hard"]["0-and-30, terminal"] / p_kept["path"]["hard"]["0-and-30, terminal"] - 1.0) <= 0.05
+                for line in lines} if "hard" in clauses and p_kept["path"]["hard"]["0-and-30, terminal"] else {}
+    # the escrow on the permuted path, terminal arms: growth and the identity
+    p_growth = {}
+    for line in all_lines:
+        for clause in clauses:
+            for a in ("0-and-30, terminal", "2-and-20, terminal"):
+                mine, cash = pof(line, "path", clause, a), pof(line, "cash", clause, a)
+                g = sorted(c["escrow_value"] / c["incentive_paid"] - 1.0 for c in mine.values() if c["incentive_paid"] > 0)
+                d = {"charged": len(g), "growth_median": float(np.median(g)) if g else None,
+                     "keeps_perf_of_growth_where_both_bite": 0, "both_bite": 0,
+                     "keeps_perf_of_growth_where_both_keep": 0, "both_keep": 0, "keeps_more_than_cash": 0}
+                for k, c in mine.items():
+                    t = cash.get(k)
+                    if t is None or c["incentive_paid"] <= 0:
+                        continue
+                    gr = c["escrow_value"] - c["incentive_paid"]
+                    extra = c["incentive"] - t["incentive"]
+                    d["keeps_more_than_cash"] += extra > tol(c)
+                    if c["clawback"] > tol(c) and t["clawback"] > tol(t):
+                        d["both_bite"] += 1
+                        d["keeps_perf_of_growth_where_both_bite"] += abs(extra - c["perf"] * gr) < tol(c)
+                        if c["incentive"] > 0 and t["incentive"] > 0:
+                            d["both_keep"] += 1
+                            d["keeps_perf_of_growth_where_both_keep"] += abs(extra - c["perf"] * gr) < tol(c)
+                p_growth.setdefault(line, {}).setdefault(clause, {})[a] = d
+
+    # the identity found after the run: with the escrow on the line's own
+    # path, the compounding hurdle's escrow stands over the lifetime cap by
+    # perf of how far the fund ended under its compounding line, and never
+    # under it - so the test returns exactly that, and nothing where the
+    # fund ended on its line
+    def shortfall_identity(cells):
+        d = {"charged": 0, "clawback_is_perf_of_the_shortfall": 0, "ended_on_the_line": 0,
+             "at_the_cap_to_the_dollar_there": 0, "ended_under_it": 0, "bites_there": 0}
+        for c in cells:
+            if c["incentive_paid"] <= 0 or c.get("end_under_the_compounding_line") is None:
+                continue
+            d["charged"] += 1
+            short = c["end_under_the_compounding_line"]
+            d["clawback_is_perf_of_the_shortfall"] += abs(c["clawback"] - c["perf"] * short) < tol(c)
+            if short <= 0.0:
+                d["ended_on_the_line"] += 1
+                d["at_the_cap_to_the_dollar_there"] += abs(c["escrow_value"] - c["lifetime_cap"]) < tol(c)
+            else:
+                d["ended_under_it"] += 1
+                d["bites_there"] += c["clawback"] > tol(c)
+        return d
+    shortfall = {}
+    if "cumulative" in clauses:
+        for doc in (both, escrow_only, line_only):
+            for a in ("0-and-30, terminal", "2-and-20, terminal"):
+                shortfall.setdefault(doc, {})[a] = shortfall_identity(dof(doc, "cumulative", a).values())
+    # the room under the lifetime cap on the cash arms, where the test did
+    # not bite: what an escrow's growth has to fill before the test sees it
+    room = {}
+    for doc in (flat, line_only):
+        for clause in clauses:
+            for a in ("0-and-30, terminal", "2-and-20, terminal"):
+                cells = [c for c in dof(doc, clause, a).values() if c["incentive_paid"] > 0 and c["clawback"] <= tol(c)]
+                rr = sorted((c["lifetime_cap"] - c["incentive"]) / c["incentive_paid"] for c in cells)
+                room.setdefault(doc, {}).setdefault(clause, {})[a] = {
+                    "cells": len(rr), "median_over_charges": float(np.median(rr)) if rr else None,
+                    "range": [rr[0], rr[-1]] if rr else None}
+    against_path = {}
+    for line in lines:
+        for clause in clauses:
+            mine, theirs = pof(line, "cash", clause, a0), pof("path", "cash", clause, a0)
+            against_path.setdefault(line, {})[clause] = {
+                "charges_more": sum(1 for k, c in mine.items() if k in theirs and c["incentive_paid"] > theirs[k]["incentive_paid"] + tol(c)),
+                "charges_less": sum(1 for k, c in mine.items() if k in theirs and c["incentive_paid"] < theirs[k]["incentive_paid"] - tol(c)),
+                "same_years": sum(1 for k, c in mine.items() if k in theirs and c["charged_years"] == theirs[k]["charged_years"]),
+                "of": sum(1 for k in mine if k in theirs)}
+    p_shortfall = {line: {a: shortfall_identity(pof(line, "path", "cumulative", a).values())
+                          for a in ("0-and-30, terminal", "2-and-20, terminal")}
+                   for line in lines} if "cumulative" in clauses else {}
+    v = {"documents": docs, "clauses": clauses, "reproduced": repro, "no_test_arms_do_not_see_the_escrow": no_test,
+         "room_under_the_cap": room, "compounding_shortfall_identity": shortfall,
+         "kept_bn": kept, "charged_bn": charged, "returned_bn": returned, "bites": bites,
+         "growth": growth, "order": order, "interim": interim_v,
+         "permutations": {"lines": all_lines, "lifetime_line": p_line, "charged_bn": p_charged, "kept_bn": p_kept,
+                          "kept_bn_escrow_on_the_path": p_kept_escrow, "bites": p_bites,
+                          "charged_years": p_years, "cells_charging_2024": charges_2024,
+                          "span_of_charges_0_and_30_none": span, "clause_order_holds": clause_order,
+                          "against_the_path_0_and_30_none": against_path,
+                          "compounding_shortfall_identity": p_shortfall,
+                          "kept_span_terminal": kept_span, "hard_kept_within_5pct_of_the_path": within_5,
+                          "growth": p_growth},
+         "interim_window": interim or {}, "terminal_window_counts": terminal_windows or {}}
+    v["predictions"] = _floating_escrow_predictions(v)
+    return v
+
+
+def _floating_escrow_predictions(v: dict) -> list[dict]:
+    """Each prediction of the three docstrings against the numbers."""
+    both, line_only, escrow_only, flat = "path, escrow path", "path, cash", "flat 2%, escrow path", "flat 2%, cash"
+    g = v["growth"]
+    out = []
+    # 1. the escrow grows more under the path line, and the 30% identity
+    h0 = g.get(both, {}).get("hard", {}).get("0-and-30, terminal", {})
+    h2 = g.get(both, {}).get("hard", {}).get("2-and-20, terminal", {})
+    med = h0.get("growth_median")
+    ok = (med is not None and 0.09 <= med <= 0.13
+          and h0.get("both_bite") == 42 and h0.get("keeps_perf_of_growth_where_both_bite") == 42
+          and h2.get("both_bite") == 37 and h2.get("keeps_perf_of_growth_where_both_bite") == 37)
+    out.append({"prediction": "hard hurdle, both floating: the escrow's growth is a median 9-13% of the charges, above "
+                              "the 2% line's 9.0%, and the manager keeps 30% of it over cash to the dollar in 42 of 42 "
+                              "at 0-and-30 and 37 of 37 at 2-and-20",
+                "held": bool(ok),
+                "measured": f"median growth {med if med is None else round(med, 4)}, range {h0.get('growth_range')}; "
+                            f"30% identity in {h0.get('keeps_perf_of_growth_where_both_bite')} of {h0.get('both_bite')} and "
+                            f"{h2.get('keeps_perf_of_growth_where_both_bite')} of {h2.get('both_bite')}"})
+    # 2. the compounding clawback turns on
+    b0 = v["bites"].get(both, {}).get("cumulative", {}).get("0-and-30, terminal", [0, 0])
+    b2 = v["bites"].get(both, {}).get("cumulative", {}).get("2-and-20, terminal", [0, 0])
+    c0 = g.get(both, {}).get("cumulative", {}).get("0-and-30, terminal", {})
+    c2 = g.get(both, {}).get("cumulative", {}).get("2-and-20, terminal", {})
+    k0 = v["kept_bn"].get(both, {}).get("cumulative", {}).get("0-and-30, terminal")
+    ok = (b0[0] >= 35 and b2[0] >= 28 and c0.get("keeps_more_than_cash") == c0.get("charged") and c0.get("charged", 0) > 0
+          and c2.get("keeps_more_than_cash") == c2.get("charged") and k0 is not None and 31.5 <= k0 <= 34.0)
+    out.append({"prediction": "compounding hurdle, both floating: the terminal test bites in 35+ of 40 at 0-and-30 and "
+                              "28+ of 34 at 2-and-20, the manager keeps more than in cash in every charged cell, and "
+                              "$31.5-34bn across the surface at 0-and-30 against section 23's $30.6bn",
+                "held": bool(ok),
+                "measured": f"bites {b0[0]} of {b0[1]} and {b2[0]} of {b2[1]}; keeps more than cash in "
+                            f"{c0.get('keeps_more_than_cash')} of {c0.get('charged')} and {c2.get('keeps_more_than_cash')} of "
+                            f"{c2.get('charged')}; keeps ${k0 if k0 is None else round(k0, 2)}bn"})
+    # 3. the ordering of the four and the additivity
+    o = v["order"]
+    want = {"hard": [both, line_only, escrow_only, flat], "cumulative": [both, line_only, escrow_only, flat],
+            "catch_up 100%": [both, escrow_only, line_only, flat]}
+    ranked_ok = all(o.get(cl, {}).get("0-and-30, terminal", {}).get("ranked") == want[cl] for cl in want if cl in o)
+    two_ok = all(o[cl]["2-and-20, terminal"]["kept_bn"].get(both, 0) > o[cl]["2-and-20, terminal"]["kept_bn"].get(flat, 0)
+                 for cl in o)
+    add_ok = all(o.get("hard", {}).get(a, {}).get("within_20pct") for a in ("0-and-30, terminal", "2-and-20, terminal"))
+    out.append({"prediction": "0-and-30 terminal kept carry orders both > line > escrow > flat on the hard and compounding "
+                              "hurdles and both > escrow > line > flat on the catch-up; both > flat at 2-and-20 on all "
+                              "three; on the hard hurdle (both - flat) is within 20% of the two moves summed",
+                "held": bool(ranked_ok and two_ok and add_ok and o),
+                "measured": "; ".join(f"{cl}: " + " > ".join(d['0-and-30, terminal']['ranked']) +
+                                      f" ({', '.join(f'{x:.2f}' for x in d['0-and-30, terminal']['kept_bn'].values())})"
+                                      for cl, d in o.items()) +
+                            "; hard additivity " + ", ".join(
+                                f"{a}: both-flat {d['both_over_flat']:.2f} vs sum {d['sum_of_each_alone_over_flat']:.2f}"
+                                for a, d in o.get("hard", {}).items())})
+    # 4. the interim test with the escrow earning
+    i = v["interim"]
+    ok = (i and all(d["keeps_more_than_cash"][0] == d["keeps_more_than_cash"][1] and d["keeps_more_than_cash"][1] > 0
+                    and d["interim_under_terminal"] for cl in i.values() for d in cl.values()))
+    out.append({"prediction": "interim arms, both floating: the manager keeps more than in cash in every charged cell on "
+                              "all three clauses at both schedules, and the interim arm keeps less than the terminal arm "
+                              "on every clause at both schedules",
+                "held": bool(ok),
+                "measured": "; ".join(f"{cl} {s}: more than cash in {d['keeps_more_than_cash'][0]} of "
+                                      f"{d['keeps_more_than_cash'][1]}, interim {d['interim_kept_bn']:.2f} vs terminal "
+                                      f"{d['terminal_kept_bn']:.2f}" for cl, ss in i.items() for s, d in ss.items())})
+    # 5. the hard hurdle's exemption is the rate times the mark
+    p = v["permutations"]
+    pc = p["charged_bn"]
+    a0 = "0-and-30, none"
+    path_h = pc.get("path", {}).get("hard", {}).get(a0)
+    rev, desc, eh = (pc.get(l, {}).get("hard", {}).get(a0) for l in ("reversed", "descending", "earned high"))
+    flat_mean = 46.86
+    ok = (None not in (path_h, rev, desc, eh) and rev > path_h and desc > path_h and eh <= 0.9 * flat_mean
+          and all(p["clause_order_holds"].get(l) for l in p["lines"] if l != "path") and len(p["lines"]) > 1)
+    out.append({"prediction": "hard hurdle at 0-and-30, no clawback: reversed and descending charge more than the path's "
+                              "$51.5bn, earned-high charges 10%+ less than the flat mean's $46.9bn, and catch-up >= hard >= "
+                              "compounding in 8 of 8 permutations",
+                "held": bool(ok),
+                "measured": f"path {path_h}, reversed {rev}, descending {desc}, earned high {eh} (flat mean 46.86); "
+                            f"clause order holds in {sum(bool(x) for l, x in p['clause_order_holds'].items() if l != 'path')} "
+                            f"of {len(p['lines']) - 1}"})
+    # 6. the compounding hurdle is the clause the order moves
+    sp = p["span_of_charges_0_and_30_none"]
+    ok = (sp and sp.get("hard", {}).get("span", 1) < 0.30 and sp.get("catch_up 100%", {}).get("span", 1) < 0.30
+          and sp.get("cumulative", {}).get("span", 0) > 0.50)
+    out.append({"prediction": "across the nine lines the charges at 0-and-30 with no clawback span under 30% on the hard "
+                              "hurdle and the catch-up and over 50% on the compounding hurdle",
+                "held": bool(ok),
+                "measured": "; ".join(f"{cl}: {d['low']:.2f} ({d['lowest']}) to {d['high']:.2f} ({d['highest']}), "
+                                      f"span {d['span']:.1%}" for cl, d in sp.items())})
+    # 7. the lifetime line is the same and the hard kept carry nearly so
+    ll = p["lifetime_line"]
+    line_ok = (ll.get("path") is not None and all(abs(x - ll["path"]) <= 0.001 for l, x in ll.items() if x is not None))
+    hb = {l: p["bites"][l]["hard"]["0-and-30, terminal"] for l in p["lines"] if "hard" in p["bites"].get(l, {})}
+    bites_ok = all(b[0] == 42 for b in hb.values()) and hb
+    w5 = p["hard_kept_within_5pct_of_the_path"]
+    ks = p["kept_span_terminal"].get("cumulative", {}).get("0-and-30, terminal", {})
+    cum_ok = ks and ks["low"] > 0 and ks["high"] / ks["low"] - 1.0 > 0.20
+    ok = line_ok and bites_ok and w5 and all(w5.values()) and cum_ok
+    out.append({"prediction": "every permutation compounds to within 0.1 points of 119.05%, the hard hurdle's terminal test "
+                              "bites 42 of 42 under each, the hard kept carry at 0-and-30 is within 5% of the path's "
+                              "$32.0bn in 8 of 8, and the compounding hurdle's spans over 20%",
+                "held": bool(ok),
+                "measured": f"lines {', '.join(f'{l} {x:.4f}' for l, x in ll.items() if x is not None)}; hard bites "
+                            f"{ {l: b[0] for l, b in hb.items()} }; within 5% in {sum(w5.values())} of {len(w5)}; "
+                            f"compounding kept spans {ks.get('low', 0):.2f} to {ks.get('high', 0):.2f}"})
+    # 8. the escrow's path is worth most when the high rates come last
+    pg = p["growth"]
+    asc = pg.get("ascending", {}).get("hard", {}).get("0-and-30, terminal", {}).get("growth_median")
+    des = pg.get("descending", {}).get("hard", {}).get("0-and-30, terminal", {}).get("growth_median")
+    real = pg.get("path", {}).get("hard", {}).get("0-and-30, terminal", {}).get("growth_median")
+    ident = all(d["keeps_perf_of_growth_where_both_bite"] == d["both_bite"] and d["both_bite"] > 0
+                for l in p["lines"] for d in [pg.get(l, {}).get("hard", {}).get("0-and-30, terminal", {"both_bite": 0})]
+                if l != "path")
+    ok = (None not in (asc, des, real) and asc > 0.10 and des < 0.03 and des < real < asc and ident)
+    out.append({"prediction": "hard hurdle at 0-and-30 terminal: the escrow's median growth is over 10% under ascending, "
+                              "under 3% under descending, the path's between, and the 30% identity holds in every cell "
+                              "where both tests bite under every permutation",
+                "held": bool(ok),
+                "measured": f"median growth ascending {asc}, descending {des}, path {real}; identity "
+                            f"{'holds' if ident else 'fails'}"})
+    # 9. the interim window
+    iw, tw = v["interim_window"], v["terminal_window_counts"]
+    ok = (iw and all(abs(d["count"] - tw.get(cl, d["count"])) <= 3 and d["ties"] == 0
+                     and d["holds"] * 2 < max(d["count"], 1) for cl, d in iw.items()))
+    out.append({"prediction": "the interim window has the terminal's count within three cells on every clause and rate, "
+                              "the identity holds in under half of its cells, and nothing in it ties",
+                "held": bool(ok),
+                "measured": "; ".join(f"{cl}: {d['count']} cells (terminal {tw.get(cl)}), identity {d['holds']}, both bite "
+                                      f"{d['both_bite']}, ties {d['ties']}" for cl, d in iw.items())})
+    return out
+
+
+def print_floating_escrow(documents: list[dict], permuted: list[dict], verdicts: dict) -> None:
+    v = verdicts
+    both, line_only, escrow_only, flat = "path, escrow path", "path, cash", "flat 2%, escrow path", "flat 2%, cash"
+    aums = sorted({c["aum"] for c in documents})
+    rates = sorted({c["participation"] for c in documents})
+    mid = rates[len(rates) // 2]
+    cell = {(c["document"], c["clause"], c["arm"], c["aum"], c["participation"]): c for c in documents}
+    print(f"\n24. THE PATH ON THE LINE AND THE PATH ON THE ESCROW TOGETHER, AND THE DECADE'S RATES HANDED TO "
+          f"OTHER YEARS   at {mid:.0%} participation")
+    r = v["reproduced"]
+    print("\n   reproduced to the dollar: " + "; ".join(f"{k} {d['same_to_the_dollar']} of {d['checked']}" for k, d in r.items())
+          + f"; the arms with no test see no escrow in {v['no_test_arms_do_not_see_the_escrow']['same']} of "
+            f"{v['no_test_arms_do_not_see_the_escrow']['checked']}")
+    for clause in v["clauses"]:
+        print(f"\n   {clause} - charged / kept / returned, $m, 0-and-30 terminal, per document, at {mid:.0%}:")
+        print(f"{'AUM':>9} " + " ".join(f"{d:>26}" for d in v["documents"]) + "   charged in (both)")
+        for aum in aums:
+            row = []
+            for doc in v["documents"]:
+                c = cell.get((doc, clause, "0-and-30, terminal", aum, mid))
+                row.append(f"{'-':>26}" if c is None else
+                           f"{c['incentive_paid'] / 1e6:>8,.0f}/{c['incentive'] / 1e6:<8,.0f}/{c['clawback'] / 1e6:<8,.0f}")
+            p = cell.get((both, clause, "0-and-30, terminal", aum, mid))
+            print(f"{aum / 1e9:>7.1f}bn " + " ".join(row) + "   " + (" ".join(p["charged_years"]) if p else ""))
+        print("   across the surface, kept $bn (bites/charged): " + "; ".join(
+            f"{doc} " + ", ".join(f"{a} {v['kept_bn'][doc][clause][a]:.2f} ({v['bites'][doc][clause][a][0]}/{v['bites'][doc][clause][a][1]})"
+                                  for a in ("0-and-30, terminal", "0-and-30, interim", "2-and-20, terminal", "2-and-20, interim"))
+            for doc in v["documents"]))
+        for doc in (escrow_only, both):
+            for a, d in v["growth"].get(doc, {}).get(clause, {}).items():
+                print(f"   growth, {doc}, {a}: {d}")
+    print("\n   The ordering of the four documents, kept carry across the surface, $bn:")
+    for clause, d in v["order"].items():
+        for a, o in d.items():
+            print(f"   {clause:>14} {a:>20}  " + " > ".join(f"{doc} {o['kept_bn'][doc]:.2f}" for doc in o["ranked"])
+                  + f"   both-flat {o['both_over_flat']:.2f} vs sum of each alone {o['sum_of_each_alone_over_flat']:.2f}")
+    p = v["permutations"]
+    print("\n   The decade's rates handed to other years - the lifetime line, the charges across the surface at 0-and-30 "
+          "and 2-and-20 with no clawback, the kept carry under the terminal test with the escrow in cash and on the "
+          "same path, $bn, and the cells that charge 2024:")
+    print(f"\n{'line':>12} {'lifetime':>9} " + " ".join(f"{cl:>32}" for cl in v["clauses"]))
+    print(f"{'':>12} {'':>9} " + " ".join(f"{'chg 0-30':>8}{'chg 2-20':>8}{'kept':>8}{'escrow':>8}{'2024':>5}" for _ in v["clauses"]))
+    for line in p["lines"]:
+        print(f"{line:>12} {p['lifetime_line'][line]:>9.4f} " + " ".join(
+            f"{p['charged_bn'][line][cl]['0-and-30, none']:>8.2f}{p['charged_bn'][line][cl]['2-and-20, none']:>8.2f}"
+            f"{p['kept_bn'][line][cl]['0-and-30, terminal']:>8.2f}{p['kept_bn_escrow_on_the_path'][line][cl]['0-and-30, terminal']:>8.2f}"
+            f"{p['cells_charging_2024'][line][cl]:>5}" for cl in v["clauses"]))
+    print(f"   span of the charges at 0-and-30, no clawback: {p['span_of_charges_0_and_30_none']}")
+    print(f"   clause order holds: {p['clause_order_holds']}")
+    print(f"   cells against the path at 0-and-30, no clawback: {p['against_the_path_0_and_30_none']}")
+    print(f"   room under the cap on the cash arms where the test did not bite: {v['room_under_the_cap']}")
+    print(f"   compounding hurdle, the escrow against the cap by how the fund ended against its line: "
+          f"{v['compounding_shortfall_identity']}")
+    print(f"   ... under each permutation with the escrow on the same path: {p['compounding_shortfall_identity']}")
+    print(f"   hard kept within 5% of the path: {p['hard_kept_within_5pct_of_the_path']}")
+    print("   escrow growth on the hard hurdle, 0-and-30 terminal, by line: " + ", ".join(
+        f"{l} {d['hard']['0-and-30, terminal']['growth_median']:.3f}" for l, d in p["growth"].items()
+        if d.get("hard", {}).get("0-and-30, terminal", {}).get("growth_median") is not None))
+    print("\n   The window under the interim test, by clause: count (terminal's), identity, both bite, ties")
+    for cl, d in v["interim_window"].items():
+        print(f"   {cl:>26}: {d['count']:>3} ({v['terminal_window_counts'].get(cl)}), {d['holds']}, {d['both_bite']}, {d['ties']}")
+    print("\n   Predictions:")
+    for pr in v["predictions"]:
+        print(f"   {'held' if pr['held'] else 'FAILED':>6}  {pr['prediction']}: {pr['measured']}")
+
+
 # ---------- reporting ----------
 
 def print_cost_curves(rows: list[dict], cross: float | None, price: float,
@@ -5744,9 +6514,45 @@ def _sections(prices, opens, volumes, quick: bool) -> dict:
                                                if c["line"] != "flat 2%"],
                 "stacked_floating_verdicts": verdicts}
 
+    def s24(have):
+        surface = need(have, "capacity_surface", 11)
+        if not all("year_ends" in r for r in surface):
+            raise SystemExit("section 11 in the results file predates the yearly curve: "
+                             "run `python fill_realism.py --section 11 --section 24`")
+        knees = need(have, "surface_knees", 11)
+        flat_rows = need(have, "signing_sweep", 20) + need(have, "clause_signing_sweep", 21)
+        escrow_path_rows = need(have, "escrow_path_sweep", 21) + need(have, "clause_escrow_sweep", 22)
+        section_23 = need(have, "floating_hurdle_sweep", 23)
+        documents = floating_escrow_sweep(surface, knees)
+        permuted = permuted_line_sweep(surface, knees)
+        # the window under the interim test, from the rows sections 21-23
+        # filed: the yearly catch-up at each rate and the stacked clause at
+        # each rate
+        yearly = need(have, "clause_signing_sweep", 21) + need(have, "catch_up_rate_sweep", 22)
+        stacked = need(have, "stacked_rate_sweep", 23)
+        interim = {clause: interim_window(yearly, clause) for clause in ("catch_up 100%", "catch_up 80%", "catch_up 50%")}
+        interim.update({clause: interim_window(stacked, clause) for clause in STACKED_RATE_CLAUSES})
+        terminal = {clause: d["count"] for clause, d in need(have, "catch_up_rate_verdicts", 22)["window"].items()}
+        terminal.update({clause: d["count"] for clause, d in need(have, "stacked_floating_verdicts", 23)["window"].items()})
+        verdicts = floating_escrow_verdicts(documents, permuted, section_23, escrow_path_rows, flat_rows,
+                                            interim, terminal)
+        print_floating_escrow(documents, permuted, verdicts)
+        # the file keeps the arms the escrow touches on the two documents it
+        # does not have (the no-test arms are section 23's rows to the
+        # dollar, checked above), the permutations with the escrow in cash,
+        # and the escrow-on-the-path arms as totals in the verdicts
+        return {"floating_documents": {k: ["path" if isinstance(h, dict) else h, e, "path" if isinstance(r, dict) else r]
+                                       for k, (h, e, r) in FLOATING_DOCUMENTS.items()},
+                "floating_escrow_sweep": [_slim(c, DOCUMENT_KEYS) for c in documents
+                                          if c["document"] in ("path, escrow path", "flat 2%, escrow path")
+                                          and c["clawback_clause"]],
+                "permuted_paths": permuted_paths(),
+                "permuted_line_sweep": [_slim(c, PERMUTATION_KEYS) for c in permuted if c["escrow"] == "cash"],
+                "floating_escrow_verdicts": verdicts}
+
     return {1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11,
             12: s12, 13: s13, 14: s14, 15: s15, 16: s16, 17: s17, 18: s18, 19: s19, 20: s20,
-            21: s21, 22: s22, 23: s23}
+            21: s21, 22: s22, 23: s23, 24: s24}
 
 
 def main() -> None:

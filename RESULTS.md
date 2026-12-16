@@ -3365,19 +3365,320 @@ on the yearly clause it exempts about what the flat mean exempts and on
 the compounding clause it charges $6.5bn more and keeps $0.6bn less.
 
 What this does not do: the floating line is one path, the decade this
-tape covers, and a decade whose rates were high in the years the fund
-earned would turn every sentence above round; the surface has one tape
+tape covers, ~~and a decade whose rates were high in the years the fund
+earned would turn every sentence above round~~ — section 24 hands the
+same ten rates to other years and finds the charges along the way turn
+round (the path with the six highest rates on the six charged years
+charges $37.3bn on the yearly hurdle against $51.5bn) and what the
+lifetime test leaves does not (within 0.5% of $32.0bn across nine
+lines); the surface has one tape
 and cannot say which decade is typical. The flat 2% line is the file's
 and the flat mean is this section's, so the comparison nearest the path
-is on 1.78% and not on a rate anyone writes into a document. The escrow
+is on 1.78% and not on a rate anyone writes into a document. ~~The escrow
 under the floating line is cash; a document that floats the hurdle to
 the treasury rate would put the escrow in treasuries too, and section
 22's path on the escrow and this section's path on the line have not
-been run together. And the stacked clause's interim test keeps $14.0bn
+been run together.~~ Section 24 runs them together. And the stacked
+clause's interim test keeps $14.0bn
 of $30.6bn charged at the full rate and 5% — under half, where the
-terminal test keeps $19.3bn of $21.3bn — and the window under the
+terminal test keeps $19.3bn of $21.3bn — ~~and the window under the
 interim test, where a refund in one December raises the mark the next
-line is read on, is not in this section's tables.
+line is read on, is not in this section's tables~~; section 24 reads it
+off the file, 2, 8 and 18 cells at the three rates, the yearly clause's
+cells to the cell.
+
+### 24. Put the path on the line and on the escrow together, and hand the decade's rates to other years — and find that under the compounding hurdle an escrow on the line's own path is the lifetime cap to the dollar wherever the fund ends on its line, that the order of the rates is the whole of the yearly hurdle's charge and almost none of what the manager keeps, and that the real decade is the escrow's best case and the compounding line's worst
+
+Reproduce with: `python fill_realism.py --section 24` (arithmetic on section
+11; nothing is re-run)
+
+Section 23 closed naming three things. The escrow under the floating line
+was cash, and a document that floats the hurdle to the treasury rate puts
+the escrow in treasuries too, so section 22's path on the escrow and
+section 23's path on the line had never been run together. The floating
+line was one path, lowest in the years this fund earned, and every
+sentence written about it was about that order. And the window under the
+interim test had never been read on any clause. So
+`floating_escrow_sweep()` runs section 21's seven arms under the yearly
+hard hurdle, the compounding hurdle and the catch-up on four documents:
+the flat 2% line with the escrow in cash (sections 20 and 21), the flat 2%
+line with the escrow on the path (sections 21 and 22 at zero-and-thirty
+under the terminal test; the other five arms are new), the path on the
+line with the escrow in cash (section 23), and the path on both.
+`permuted_line_sweep()` hands the decade's ten rates to other years —
+reversed, ascending, descending, the six charged years given the six
+highest rates with the biggest mark the highest ("earned high", section
+23's sentence), the mirror ("earned low"), and three seeded shuffles —
+and runs each on the three clauses at zero-and-thirty and two-and-twenty
+with no clawback and with the terminal one, the escrow in cash and, on
+the terminal arms, on the same permuted path. `interim_window()` reads
+section 22's window off the interim arms sections 21, 22 and 23 filed.
+9,576 walks, four seconds. Before anything new is read, section 23's path
+rows are checked against its file, 756 cells of 756 to the dollar;
+sections 21's and 22's escrow path at the 2% line, 126 of 126; sections
+20's and 21's flat rows, 882 of 882; and the arms with no test are found
+not to see the escrow in 252 of 252. The file keeps the clawed arms of
+the two documents it did not have and the permutations with the escrow in
+cash; the escrow-on-the-path arms are totals in the verdicts.
+
+The predictions, written first. The escrow grows more under the path line
+than under the 2% line, a median between 9% and 13% of the charges on the
+hard hurdle at zero-and-thirty against section 21's 9.0%, and the manager
+keeps 30% of it over cash to the dollar in 42 cells of 42 and 37 of 37 at
+two-and-twenty. The escrow turns the path's compounding clawback on, as
+section 22 found it turned the 2% line's on: the terminal test bites in at
+least 35 cells of 40 at zero-and-thirty and 28 of 34, the manager keeps
+more than in cash in every charged cell, and $31.5bn to $34bn across the
+surface against section 23's $30.6bn. The kept carry orders both > line
+alone > escrow alone > flat on the hard and compounding hurdles and both >
+escrow alone > line alone > flat on the catch-up, both beats flat at
+two-and-twenty on every clause, and on the hard hurdle the two moves add
+to within 20%. Under the interim test the manager keeps more than in cash
+in every charged cell and the interim arm still keeps less than the
+terminal arm everywhere. On the hard hurdle the exemption is the rate
+times the mark and the marks rise, so the reversed and descending paths
+charge more than the real path's $51.5bn, the earned-high path charges
+10% or more under the flat mean's $46.9bn, and catch-up over hard over
+compounding holds in 8 permutations of 8. The hard hurdle and the
+catch-up span under 30% from the lowest line to the highest and the
+compounding hurdle, which compounds through every missed year, over 50%.
+Every permutation compounds to within 0.1 points of 119.05%, the hard
+hurdle's test bites 42 of 42 under each, its kept carry is within 5% of
+the path's $32.0bn in 8 of 8, and the compounding hurdle's spans over
+20%. The escrow's growth is a median over 10% under ascending, under 3%
+under descending, the path's between, and the 30% identity holds in every
+cell where both tests bite under every permutation. And the interim
+window has the terminal's count within three cells on every clause and
+rate, the identity holds in under half of it, and nothing in it ties.
+
+Nine predictions; nine failed. Four on counts — the $100bn row and the
+$20bn fund at 2% keep nothing under either escrow and the window counts
+moved by four and five — and five on the things worth knowing.
+
+**The four documents — carry charged, kept and returned across the
+surface, $bn, with the cells the terminal test bites in, and the escrow's
+growth over its charges where it earns:**
+
+```
+                                  flat 2%, cash            flat 2%, escrow path       path, cash               path, escrow path
+                                  chg    kept   back        chg    kept   back          chg    kept   back        chg    kept   back
+   hard
+     0-and-30 terminal          45.52  29.75  15.77 (40/40) 45.52  30.93  19.13 (40/40) 51.47  32.03  19.44 (42/42) 51.47  33.39  23.74 (42/42)
+     2-and-20 terminal          17.41  10.49   6.91 (35/35) 17.41  10.77   8.36 (35/35) 18.35  11.28   7.08 (37/37) 18.35  11.59   8.72 (37/37)
+     0-and-30 interim           53.94  19.62  34.32         54.07  20.12  34.69         60.20  20.98  39.22         60.38  22.01  39.78
+   compounding
+     0-and-30 terminal          30.91  29.05   1.86  (5/35) 30.91  30.94   3.06 (35/35) 39.58  30.62   8.96 (14/40) 39.58  33.40  10.80 (16/40)
+     2-and-20 terminal          10.74  10.23   0.51  (7/33) 10.74  10.74   1.05 (33/33) 13.27  10.65   2.62 (11/34) 13.27  11.58   3.25 (11/34)
+     0-and-30 interim           37.91  15.48  22.43         38.03  15.96  22.79         46.31  15.44  30.87         46.43  16.42  31.41
+   catch-up
+     0-and-30 terminal          56.05  44.43  11.62  (7/40) 56.05  46.96  14.71 (39/40) 56.86  45.80  11.06  (8/42) 56.86  48.54  14.33 (37/42)
+     2-and-20 terminal          20.17  16.58   3.58  (5/35) 20.17  17.05   5.10 (35/35) 20.06  16.38   3.68  (7/37) 20.06  17.04   5.03 (35/37)
+     0-and-30 interim           66.36  26.63  39.73         66.49  27.73  40.08         69.56  29.83  39.72         69.77  31.51  40.25
+
+   escrow growth, median (range), 0-and-30 terminal:   hard 9.1% (7.2-12.4)  /  10.0% (8.0-13.2)      compounding 9.2% (7.0-12.7)  /  11.1% (9.0-13.3)
+   the manager keeps 30% of it, where both keep:        34 of 34  /  35 of 35                           4 of 4  /  9 of 9, and all of it in 0  /  24 cells
+```
+
+**On the hard hurdle the escrow is worth what it was worth, and the two
+paths add.** The escrow's growth under the path line is a median 10.0%
+of the charges, 8.0% to 13.2%, against 9.1% under the 2% line, because
+the path line charges 2016 in twelve cells that wait eight years and
+drops 2024 in five that wait none. The lifetime test bites in 42 cells of
+42 under either escrow, the manager keeps 30% of the growth over cash to
+the dollar in the 35 cells that keep anything, and the investor is
+returned 70% of it in all 42: $23.74bn comes back against $19.44bn. The
+prediction failed on seven cells that keep nothing — the $100bn row and
+the $20bn fund at 2%, whose decade ends under the lifetime line, so the
+cap is nothing and the growth comes back whole. Across the surface the
+kept carry is $33.39bn with both paths, $32.03bn with the line alone,
+$30.93bn with the escrow alone and $29.75bn with neither: the line's move
+is $2.28bn and the escrow's $1.18bn, and the two together are $3.64bn
+against $3.46bn summed, 5% apart, with the difference 30% of the growth
+on the charges the line added. At two-and-twenty, $1.10bn against $1.06bn.
+
+**On the compounding hurdle an escrow on the line's own path is the
+lifetime cap, to the dollar, in every cell the fund ends on its line.**
+The second prediction failed the other way round from section 22: the
+escrow path turned the 2% line's test on in 35 cells of 35, and turns the
+path line's on in 16 of 40, two more than cash, while the manager keeps
+the escrow's whole growth in 24 cells — $33.40bn across the surface
+against $30.62bn. The $10bn fund at 20% is charged $1,898m in 2017, 2020,
+2021 and 2024, the escrow compounds to $2,141,707,653, and the cap is
+$2,141,707,653: not near, equal. The reason is an identity. Deflate
+every number by the line's own compounding, so that the lifetime line is
+the capital and the compounding hurdle line between charges is the
+deflated NAV the last charge left. A charge is perf of what stands over
+the line, and leaves the deflated NAV (1 − perf) of that over it, so each
+charge deflated is perf / (1 − perf) of the deflated NAV's rise since the
+last one, and the charges telescope to perf / (1 − perf) of the rise from
+the capital to the last charged NAV. An escrow earning the line's rates
+is exactly those deflated charges, inflated back. The cap is perf of the
+final NAV plus the escrow over the lifetime line, and the final NAV over
+the lifetime line is that same rise plus how far the fund ended over its
+compounding line — which is nothing in a year it was charged, because the
+line resets to the NAV the charge left, and negative in a year it was
+not. So the escrow stands over the cap by perf of how far the fund ended
+under its own compounding line, and never under it: the test returns
+exactly that, and nothing where the fund ended on its line. The $10bn
+fund charged 2024 and ended on its line, the escrow is the cap, and
+nothing comes back; the $20bn fund at 20% did not charge 2024, ended
+under its line, and the test returns $358.0m, which is 30% of the
+shortfall. The count is 24 cells of 24 at the cap to the dollar at
+zero-and-thirty and 23 of 23 at two-and-twenty, and 30% of the shortfall
+in the 11 of 16 cells that end under their line and keep anything; the
+five that do not — the $10bn and $20bn funds at 2% and the $100bn fund
+at 10%, 20% and 30% — end so far under their line that 30% of the
+shortfall is more than the escrow, and everything comes back. With the escrow at a flat 2% under the path line, or on
+the path under a 2% line, the identity is 0 of 35: section 22's clawback
+on the compounding hurdle was the escrow's growth at rates the line did
+not compound at. The room under the cap in cash — a median 3.6% of the
+charges under the 2% line, 6.8% under the path line — is not a few
+percent of slack; under the path line it is the growth the escrow has
+not yet earned.
+
+**The escrow's path is worth more than the line's path on the compounding
+hurdle too, and the catch-up at two-and-twenty prefers the escrow alone.**
+The ordering prediction held on the hard hurdle and the catch-up at
+zero-and-thirty and failed on the compounding hurdle: both $33.40bn,
+escrow alone $30.94bn, line alone $30.62bn, flat $29.05bn — the escrow's
+$1.89bn against the line's $1.57bn, where the prediction had them the
+other way about because section 23 counted the line's $6.5bn of extra
+charges and not the $9.0bn the test took back. On the catch-up at
+two-and-twenty the escrow alone keeps $17.05bn and both $17.04bn, because
+the line alone keeps $16.38bn against the flat's $16.58bn (section 23)
+and the escrow adds the same $0.47bn to $0.66bn to either. The two moves
+add on the hard hurdle only; on the compounding hurdle both is $4.34bn
+over flat against $3.45bn summed, because the escrow's growth is the
+manager's whole under one line and 30% of it under the other, and on the
+catch-up $4.11bn against $3.90bn. The interim arms: the growth between
+Decembers is a median 2.1% on the hard hurdle and 2.6% on the compounding
+one, because each December's refund empties the escrow, the manager keeps
+more than in cash in every cell that keeps anything — 35 of 35 at
+zero-and-thirty and 30 of 30 at two-and-twenty on the hard hurdle — and
+the interim arm keeps $22.01bn against the terminal
+arm's $33.39bn on the hard hurdle, $16.42bn against $33.40bn on the
+compounding, $31.51bn against $48.54bn on the catch-up. The prediction
+failed on the same seven cells as the first.
+
+**The decade's rates handed to other years — the lifetime line, the
+charges across the surface with no clawback at zero-and-thirty and
+two-and-twenty, the carry kept under the terminal test with the escrow in
+cash and on the same path, $bn, and the cells that charge 2024 (of 42):**
+
+```
+                             hard                                compounding                           catch-up
+                lifetime   chg 0-30  chg 2-20  kept  kept+esc  2024   chg 0-30  chg 2-20  kept  kept+esc  2024   chg 0-30  chg 2-20  kept  kept+esc  2024
+   path          119.05%    51.47    18.35    32.03   33.39     30     39.58    13.27    30.62   33.40     24     56.86    20.06    45.80   48.54     30
+   reversed      119.14%    50.36    18.21    32.03   32.28     42     32.10    11.30    32.10   32.53     35     58.98    20.24    47.66   48.23     42
+   ascending     119.07%    46.00    16.83    32.02   33.43     30     40.04    13.38    30.42   33.44     23     56.99    19.97    46.59   49.47     30
+   descending    119.13%    55.06    19.45    32.03   32.15     42     32.35    11.33    32.35   32.50     35     59.51    20.29    46.96   47.29     42
+   earned high   119.12%    37.26    14.58    31.91   32.76     30     32.84    11.52    31.10   32.78     30     51.53    19.76    45.80   47.66     30
+   earned low    119.06%    58.76    20.01    32.01   33.19     42     37.76    12.78    30.95   33.23     24     61.60    20.39    47.74   49.28     42
+   seed 1        119.11%    52.39    18.85    32.02   32.81     37     34.60    11.78    31.27   32.93     27     58.70    20.23    47.05   48.47     37
+   seed 2        119.08%    52.56    18.67    32.05   32.96     41     34.73    11.87    31.00   32.98     27     59.07    20.26    46.78   48.93     41
+   seed 3        119.11%    46.51    16.86    31.99   32.86     30     34.57    11.78    31.11   32.93     27     56.90    19.98    46.75   48.55     30
+
+   span, lowest line to highest, charges at 0-and-30:   hard 57.7% (earned high to earned low)   compounding 24.8% (reversed to ascending)   catch-up 19.6%
+   span of the kept carry, terminal, 0-and-30:          hard 0.5%                                  compounding 6.4%                           catch-up 4.2%
+```
+
+**The order of the rates is the whole of the yearly hurdle's charge and
+almost none of what the manager keeps.** The sixth prediction had the
+clauses backwards. The yearly hard hurdle's charges span 57.7% across the
+nine lines, from $37.26bn under earned-high to $58.76bn under earned-low,
+and the compounding hurdle's 24.8%, from $32.10bn to $40.04bn, because
+the yearly clause forgets each year's rate at the year's end and the
+compounding clause carries a missed one forward: a 5% that lands on 2023,
+which nobody charges, is nothing to the yearly clause and is still in the
+line in 2024 for the compounding one. Earned-high puts 5.14% on 2024 and
+5.02% on 2021, the two biggest marks, and 2.16% on 2020, and exempts
+$533.8m of the $2,635m the plain fifth would take from the $10bn fund at
+20%, where the real path exempts $274.6m; across the surface it charges 20.5% under the flat mean,
+not 10%. The reversed path charges more than the real path in 34 cells
+of 42 and less across the surface, $50.36bn against $51.47bn, because
+the eight it charges less in are the $20bn and $100bn funds, where 1.83%
+on the 2021 mark of a $100bn fund at 20% is about $1.9bn of exemption
+against the path's $84m and its 2024 charge at 0.13% does not make it up; and
+the fifth prediction failed on that clause while the others held
+(descending $55.06bn, catch-up over hard over compounding in 8 of 8).
+Then the lifetime test: every line compounds to between 119.05% and
+119.14% of the capital, the differences being which rate fell on a
+252-bar year, and the hard hurdle's kept carry is $31.91bn to $32.05bn
+across all nine — 0.5% apart on charges 58% apart. The $10bn fund at 20%
+is charged $2,103m under earned-high and $2,361m under the path, keeps
+$2,063.1m and $2,063.9m, and the test returns $39.8m and $297.0m: the
+cap is perf of what stands over a line every permutation draws in the
+same place, and the order of the rates decides what the manager is paid
+along the way and what he gives back, not what he keeps. The seventh
+prediction failed on earned-high, whose hard-hurdle test bites in 20
+cells of 39 because its charges sit under the cap in the other 19, and
+on the compounding hurdle's kept span, 6.4% and not 20%: $30.42bn under
+ascending to $32.35bn under descending, where the reversed and descending
+paths put the decade's lowest rates on 2022-2024, charge 2024 in 35 cells
+of 35, end on their line everywhere, and have nothing taken back.
+
+**The real decade is the escrow's best case and the compounding line's
+worst.** The escrow's growth on the hard hurdle is a median 10.6% of the
+charges under ascending, 10.0% under the real path, 1.0% under
+descending and 1.8% under reversed, and the 30% identity holds in every
+cell where both escrows keep anything under every permutation — the
+eighth prediction failed on the cells that keep nothing, as the first
+did. The escrow's path adds $1.41bn to the hard hurdle's kept carry under
+ascending, $1.36bn under the real path and $0.11bn under descending:
+what the escrow is worth is which rates come after the charges, and this
+decade's came after. The real path is also the line that charges most on
+the compounding hurdle but one, $39.58bn against ascending's $40.04bn,
+and the earned-high path charges $32.84bn on it — under the flat mean's
+$33.08bn, and within 2.3% of the reversed path's $32.10bn, so on the
+compounding hurdle the decade whose rates were high in the years the
+fund earned charges about what the decade whose rates ran backwards
+charges. Section 23's sentence about the charges was right and about the
+rest was not.
+
+**The window under the interim test is the same cells on both clauses,
+and the test bites on both sides in all of them.** Section 22's window —
+both schedules over the lifetime line and short of the catch-up's finish
+— read on the interim arms has 2, 8 and 18 cells at the full rate, 80%
+and 50% on the yearly catch-up and 2, 8 and 18 on the stacked clause, the
+same cells with the same dollars over the line on each side: the $10bn
+fund at 20% and 5% stands $2,798.8m over its line at zero-and-thirty and
+$161.2m at two-and-twenty under either clause at 80%, because under the
+interim test the yearly catch-up is the compounding one until the fund
+has earned its line (section 19). The terminal counts were 3, 4, 15 and
+7, 7, 19, so the ninth prediction failed on the yearly clause at 80% and
+the stacked one at the full rate. Nothing in the window ties, the
+identity holds in 0 cells, and where the terminal test left the stacked
+clause's zero-and-thirty side under its cap in every window cell, the
+interim test bites on both sides in 28 of 28: a December refund keeps the
+escrow at the cap, so both documents are at their caps and the investor's
+gap is the slice plus what the refunds earned in two books of different
+size — $216.9m against (1 − c) of the slice of $153.0m for the $1bn fund
+at 2% and 5% at 50%.
+
+So: a document that floats the hurdle to the treasury rate and puts the
+escrow in treasuries too has, on the compounding hurdle, no clawback at
+all in a fund that ends on its line, because the escrow and the cap are
+the same number, and a clawback of exactly 30% of the end-of-life
+shortfall in one that does not; on the yearly hurdle it has section 20's
+clawback with the escrow's growth split 30/70 as before. The order in
+which the decade's rates arrive is the whole of the yearly hurdle's
+charge, a 58% spread across nine lines that compound to the same place,
+and 0.5% of what the manager keeps under the lifetime test. And the
+decade this tape covers put its rates after the charges, which is the
+escrow's best case, and under the fund's earning years, which is the
+compounding line's worst.
+
+What this does not do: the identity is for the compounding hurdle under
+the terminal test; the stacked clause — the catch-up on the compounding
+line — charges the catch-up's share over the line and not perf of it, so
+its deflated charges do not telescope, and whether an escrow on its own
+path stands over or under its cap has not been run. The permutations are
+nine lines on one tape; the fund's charged years are the tape's, and
+earned-high is built from them, so it is the worst case for this fund
+and not for a fund. The escrow on the permuted paths is read on the
+terminal arms only, and the window under the interim test with an
+escrow that earns — where a refund in one December is 30% smaller for the
+growth since the last — is in no table.
 
 ### What this still does not model
 

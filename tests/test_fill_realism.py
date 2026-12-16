@@ -763,7 +763,7 @@ def test_a_section_run_refuses_a_different_tape_but_not_a_rerounded_one():
 def test_a_section_that_prints_beside_an_earlier_one_says_so_when_it_is_missing(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 24))
+    assert list(sections) == list(range(1, 25))
     # section 9 prints against section 8's rows; with nothing on disk it has to stop
     with pytest.raises(SystemExit, match="section 8"):
         sections[9]({})
@@ -1215,7 +1215,7 @@ def test_the_comparison_reads_each_schedule_against_two_and_twenty_and_scores_th
 def test_section_15_walks_every_cell_at_every_schedule_and_needs_the_yearly_curve(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 24))
+    assert list(sections) == list(range(1, 25))
     with pytest.raises(SystemExit, match="section 11"):
         sections[15]({"bars": 2520})
     stale = {"capacity_surface": [{"aum": 1e9, "participation": 0.1, "final": 1.1e9,
@@ -2494,3 +2494,250 @@ def test_the_results_file_still_has_section_22_to_the_digit_and_section_23_repro
                                   lines={"path": HURDLE_LINES["path"]})
     mine = next(c for c in fresh if c["aum"] == 2e10)
     assert mine["incentive_paid"] == saved["incentive_paid"] and mine["clawback"] == saved["clawback"]
+
+
+# ---------- 24. the path on the line and on the escrow together, and the rates handed to other years ----------
+
+from fill_realism import (CHARGED_YEARS_BY_MARK, FLOATING_DOCUMENTS, PERMUTATION_ARMS, PERMUTATION_KEYS, _slim,
+                          end_under_the_compounding_line, floating_escrow_sweep, floating_escrow_verdicts,
+                          interim_window, permuted_line_sweep, permuted_paths)
+
+
+def test_a_permutation_is_the_same_ten_rates_in_other_years():
+    paths = permuted_paths()
+    years, rates = sorted(FED_FUNDS_BY_YEAR), sorted(FED_FUNDS_BY_YEAR.values())
+    assert set(paths) == {"reversed", "ascending", "descending", "earned high", "earned low", "seed 1", "seed 2", "seed 3"}
+    for name, p in paths.items():
+        assert list(p) == years and sorted(p.values()) == rates
+    assert [paths["reversed"][y] for y in years] == [FED_FUNDS_BY_YEAR[y] for y in years[::-1]]
+    assert [paths["ascending"][y] for y in years] == rates
+    assert [paths["descending"][y] for y in years] == rates[::-1]
+    # the charged years get the six highest rates, biggest mark first, and
+    # the mirror gets them the six lowest
+    assert [paths["earned high"][y] for y in CHARGED_YEARS_BY_MARK] == rates[::-1][:6]
+    assert [paths["earned low"][y] for y in CHARGED_YEARS_BY_MARK] == rates[:6]
+    assert paths["earned high"]["2024"] == max(rates) and paths["earned low"]["2024"] == min(rates)
+    # seeded, so the same permutation every run, and not the identity
+    assert permuted_paths(seeds=(1,))["seed 1"] == paths["seed 1"]
+    assert paths["seed 1"] != FED_FUNDS_BY_YEAR
+    # a table that names other years is a different permutation of it
+    other = permuted_paths({"2015": 0.01, "2016": 0.02}, seeds=(), by_mark=("2016",))
+    assert other["earned high"] == {"2015": 0.01, "2016": 0.02} and other["reversed"] == {"2015": 0.02, "2016": 0.01}
+
+
+def test_with_the_escrow_on_the_lines_own_path_the_compounding_escrow_is_the_cap():
+    # the identity found in section 24: deflated by the line, each charge
+    # is perf / (1 - perf) of the deflated NAV's rise since the last one, so
+    # the escrow compounding at the line's rates is the lifetime cap to the
+    # dollar in a fund that ends on its line, and over it by perf of the
+    # shortfall in one that ends under it
+    path = {"2015": 0.01, "2016": 0.03, "2017": 0.05, "2018": 0.02, "2019": 0.04}
+    col = _column([300e6, -50e6, 200e6, 150e6, 250e6])
+    w = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="terminal",
+                  escrow="treasury", escrow_rate=path)
+    assert w["years_charged"] >= 2 and w["schedule"][-1]["incentive"] > 0
+    cap = 0.3 * (w["final_nav"] + w["incentive"] - 1e9 * w["schedule"][-1]["lifetime_line"] / 1e9)
+    assert w["escrow_value"] == pytest.approx(cap, rel=1e-9) and w["clawback"] == 0.0
+    assert end_under_the_compounding_line(w) == 0.0
+    # a losing last year leaves the fund under its line: the test returns
+    # perf of the shortfall, and no more
+    col = _column([300e6, -50e6, 200e6, 150e6, -40e6])
+    w = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="terminal",
+                  escrow="treasury", escrow_rate=path)
+    short = end_under_the_compounding_line(w)
+    assert short > 0 and w["clawback"] == pytest.approx(0.3 * short, rel=1e-9)
+    # with the escrow at other rates the identity is gone
+    w2 = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="terminal",
+                   escrow="treasury", escrow_rate=0.02)
+    assert w2["clawback"] != pytest.approx(0.3 * short, rel=1e-6)
+    # and a yearly hard hurdle has no line to end under
+    w3 = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, clawback="terminal",
+                   escrow="treasury", escrow_rate=path)
+    assert w3["escrow_value"] != pytest.approx(0.3 * (w3["final_nav"] + w3["incentive"] - 1e9 * w3["schedule"][-1]["lifetime_line"] / 1e9), rel=1e-6)
+
+
+def test_the_document_sweep_runs_four_documents_and_three_of_them_are_the_files_rows():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    cells = floating_escrow_sweep(col, [])
+    assert len(cells) == len(FLOATING_DOCUMENTS) * len(FLOATING_CLAUSES) * len(SIGNING_ARMS) * len(col)
+    assert {c["document"] for c in cells} == set(FLOATING_DOCUMENTS)
+    by = {(c["document"], c["clause"], c["arm"], c["aum"]): c for c in cells}
+    # section 23's path line in cash, cell for cell
+    theirs = {(c["clause"], c["arm"], c["aum"]): c for c in floating_hurdle_sweep(col, [], lines={"path": HURDLE_LINES["path"]})}
+    for (doc, clause, arm, aum), c in by.items():
+        if doc == "path, cash":
+            t = theirs[(clause, arm, aum)]
+            assert c["incentive"] == t["incentive"] and c["investor_net"] == t["investor_net"]
+            assert c["charged_years"] == t["charged_years"]
+    # section 22's escrow path on the 2% line at zero-and-thirty terminal
+    from fill_realism import clause_escrow_sweep
+    s22 = {(c["clause"], c["aum"]): c for c in clause_escrow_sweep(col, [], hurdles=(0.02,), arms={"treasury path": ("treasury", FED_FUNDS_BY_YEAR)})}
+    for (doc, clause, arm, aum), c in by.items():
+        if doc == "flat 2%, escrow path" and arm == "0-and-30, terminal" and clause in s22 and (clause, aum) in s22:
+            assert c["escrow_value"] == s22[(clause, aum)]["escrow_value"] and c["clawback"] == s22[(clause, aum)]["clawback"]
+    # the arms with no test do not see the escrow
+    for (doc, clause, arm, aum), c in by.items():
+        if doc == "path, escrow path" and arm.endswith("none"):
+            assert c["incentive"] == by[("path, cash", clause, arm, aum)]["incentive"]
+    # the compounding shortfall is filed on the cumulative terminal arms only
+    assert all((c["end_under_the_compounding_line"] is not None) == (c["clause"] == "cumulative" and c["arm"].endswith("terminal"))
+               for c in cells)
+
+
+def test_the_permuted_sweep_runs_every_line_on_four_arms_and_the_escrow_on_the_terminal_ones():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    paths = {k: v for k, v in permuted_paths().items() if k in ("reversed", "seed 1")}
+    cells = permuted_line_sweep(col, [], paths=paths)
+    cash = [c for c in cells if c["escrow"] == "cash"]
+    esc = [c for c in cells if c["escrow"] == "path"]
+    assert len(cash) == 2 * len(FLOATING_CLAUSES) * len(PERMUTATION_ARMS) * len(col)
+    assert len(esc) == 2 * len(FLOATING_CLAUSES) * 2 * len(col)
+    assert {c["arm"] for c in esc} == {"0-and-30, terminal", "2-and-20, terminal"}
+    # the hurdle filed is the permutation's mean, which is the decade's,
+    # and the line the algebra reads is the compounded one
+    assert all(c["hurdle"] == pytest.approx(FED_FUNDS_DECADE_MEAN) and c["hurdle_run"] == c["effective_hurdle"] for c in cells)
+    # the reversed line walks as the reversed table does
+    rev = next(c for c in cash if c["line"] == "reversed" and c["clause"] == "hard" and c["arm"] == "0-and-30, none" and c["aum"] == 1e9)
+    w = fund_walk(col, 1e9, None, 0.0, 0.30, hurdle=paths["reversed"])
+    assert rev["incentive"] == w["incentive"] and rev["charged_years"] == [y["year"] for y in w["schedule"] if y["incentive"] > 0]
+    # and the slim row keeps the line and the escrow with the totals
+    row = _slim(rev, PERMUTATION_KEYS)
+    assert set(row) == set(PERMUTATION_KEYS) and row["line"] == "reversed" and row["escrow"] == "cash"
+
+
+def test_the_interim_window_reads_the_interim_arms_and_scores_the_gap_against_the_slice():
+    cells = [
+        {"clause": "catch_up 50%", "arm": "0-and-30, interim", "hurdle": 0.05, "aum": 1e9, "participation": 0.1,
+         "over_the_line": 500e6, "lifetime_catch_up_finish": 800e6, "investor_net": 1000e6, "clawback": 10e6, "incentive_paid": 100e6},
+        {"clause": "catch_up 50%", "arm": "2-and-20, interim", "hurdle": 0.05, "aum": 1e9, "participation": 0.1,
+         "over_the_line": 300e6, "lifetime_catch_up_finish": 800e6, "investor_net": 850e6, "clawback": 5e6, "incentive_paid": 80e6},
+        # past the finish on one side: not in the window
+        {"clause": "catch_up 50%", "arm": "0-and-30, interim", "hurdle": 0.05, "aum": 2e9, "participation": 0.1,
+         "over_the_line": 900e6, "lifetime_catch_up_finish": 800e6, "investor_net": 1000e6, "clawback": 0.0, "incentive_paid": 100e6},
+        {"clause": "catch_up 50%", "arm": "2-and-20, interim", "hurdle": 0.05, "aum": 2e9, "participation": 0.1,
+         "over_the_line": 300e6, "lifetime_catch_up_finish": 800e6, "investor_net": 900e6, "clawback": 5e6, "incentive_paid": 80e6},
+        # the terminal arms are not read
+        {"clause": "catch_up 50%", "arm": "0-and-30, terminal", "hurdle": 0.05, "aum": 5e9, "participation": 0.1,
+         "over_the_line": 500e6, "lifetime_catch_up_finish": 800e6, "investor_net": 1000e6, "clawback": 10e6, "incentive_paid": 100e6},
+        {"clause": "catch_up 50%", "arm": "2-and-20, terminal", "hurdle": 0.05, "aum": 5e9, "participation": 0.1,
+         "over_the_line": 300e6, "lifetime_catch_up_finish": 800e6, "investor_net": 900e6, "clawback": 5e6, "incentive_paid": 80e6},
+    ]
+    w = interim_window(cells, "catch_up 50%")
+    assert w["count"] == 1 and w["both_bite"] == 1 and w["ties"] == 0 and w["holds"] == 0
+    x = w["cells"][0]
+    assert x["aum"] == 1e9 and x["investor_net_over_base"] == -150e6
+    assert x["one_minus_catch_of_the_slice"] == pytest.approx(0.5 * (300e6 - 500e6))
+    # at the full rate the slice is nothing, so the identity is a tie
+    for c in cells:
+        c["clause"] = "cumulative catch_up 100%"
+    cells[1]["investor_net"] = cells[0]["investor_net"]
+    w = interim_window(cells, "cumulative catch_up 100%")
+    assert w["count"] == 1 and w["ties"] == 1 and w["holds"] == 1
+    assert interim_window(cells, "catch_up 80%") == {"cells": [], "count": 0, "holds": 0, "both_bite": 0, "ties": 0}
+
+
+def test_the_verdicts_score_nine_predictions_and_run_the_three_reproductions_when_handed_the_rows():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    documents = floating_escrow_sweep(col, [])
+    paths = {k: v for k, v in permuted_paths().items() if k in ("reversed", "ascending", "descending", "earned high")}
+    permuted = permuted_line_sweep(col, [], paths=paths)
+    v = floating_escrow_verdicts(documents, permuted)
+    assert len(v["predictions"]) == 9 and all(set(p) == {"prediction", "held", "measured"} for p in v["predictions"])
+    assert v["reproduced"] == {k: {"checked": 0, "same_to_the_dollar": 0} for k in
+                               ("section_23_path_line", "sections_21_22_escrow_path", "sections_20_21_flat")}
+    assert v["no_test_arms_do_not_see_the_escrow"] == {"checked": 2 * len(FLOATING_CLAUSES) * len(col),
+                                                       "same": 2 * len(FLOATING_CLAUSES) * len(col)}
+    assert v["permutations"]["lines"] == ["path"] + list(paths)
+    assert set(v["order"]) == set(FLOATING_CLAUSES)
+    # the identity holds on the synthetic column too, in every charged cell
+    # that kept something
+    s = v["compounding_shortfall_identity"]["path, escrow path"]["0-and-30, terminal"]
+    assert s["at_the_cap_to_the_dollar_there"] == s["ended_on_the_line"]
+    assert s["clawback_is_perf_of_the_shortfall"] + (s["ended_under_it"] - s["bites_there"]) >= s["charged"] - 1
+    # handed the file's rows, the reproductions run and agree
+    from fill_realism import clause_escrow_sweep
+    s23 = floating_hurdle_sweep(col, [])
+    s22 = clause_escrow_sweep(col, [], hurdles=(0.02,), arms={"treasury path": ("treasury", FED_FUNDS_BY_YEAR)})
+    s21 = escrow_sweep(col, [], hurdles=(0.02,), arms={"treasury path": ("treasury", FED_FUNDS_BY_YEAR)})
+    flat = clause_signing_sweep(col, [], hurdles=(0.02,), clauses=("cumulative", "catch_up 100%")) + \
+        signing_sweep(col, [], hurdles=(0.02,))
+    v2 = floating_escrow_verdicts(documents, permuted, s23, s21 + s22, flat, {"catch_up 50%": interim_window(flat, "catch_up 50%")},
+                                  {"catch_up 50%": 0})
+    r = v2["reproduced"]
+    assert r["section_23_path_line"] == {"checked": len(FLOATING_CLAUSES) * (len(SIGNING_ARMS) - 1) * len(col),
+                                         "same_to_the_dollar": len(FLOATING_CLAUSES) * (len(SIGNING_ARMS) - 1) * len(col)}
+    assert r["sections_21_22_escrow_path"] == {"checked": len(FLOATING_CLAUSES) * len(col),
+                                               "same_to_the_dollar": len(FLOATING_CLAUSES) * len(col)}
+    assert r["sections_20_21_flat"] == {"checked": len(FLOATING_CLAUSES) * len(SIGNING_ARMS) * len(col),
+                                        "same_to_the_dollar": len(FLOATING_CLAUSES) * len(SIGNING_ARMS) * len(col)}
+    assert "catch_up 50%" in v2["interim_window"] and v2["terminal_window_counts"] == {"catch_up 50%": 0}
+
+
+def test_section_24_needs_sections_20_to_23_and_adds_keys_only(capsys):
+    prices, opens, volumes = _tape()
+    sections = _sections(prices, opens, volumes, quick=True)
+    assert list(sections) == list(range(1, 25))
+    col = _column([-100e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6])
+    have = {"capacity_surface": col, "surface_knees": [], "bars": 2520}
+    with pytest.raises(SystemExit, match="section 20"):
+        sections[24](dict(have))
+    for n in (18, 20, 21, 22, 23):
+        have.update(sections[n](have))
+    capsys.readouterr()
+    before = json.dumps(have, sort_keys=True, default=float)
+    added = sections[24](have)
+    out = capsys.readouterr().out
+    assert set(added) == {"floating_documents", "floating_escrow_sweep", "permuted_paths", "permuted_line_sweep",
+                          "floating_escrow_verdicts"}
+    assert json.dumps(have, sort_keys=True, default=float) == before
+    # the file keeps the clawed arms of the two documents it did not have,
+    # and the permutations with the escrow in cash
+    assert len(added["floating_escrow_sweep"]) == 2 * len(FLOATING_CLAUSES) * 4 * len(col)
+    assert {c["document"] for c in added["floating_escrow_sweep"]} == {"path, escrow path", "flat 2%, escrow path"}
+    assert len(added["permuted_line_sweep"]) == len(permuted_paths()) * len(FLOATING_CLAUSES) * len(PERMUTATION_ARMS) * len(col)
+    assert all(c["escrow"] == "cash" for c in added["permuted_line_sweep"])
+    assert added["floating_documents"]["path, escrow path"] == ["path", "treasury", "path"]
+    assert added["permuted_paths"] == permuted_paths()
+    assert all("schedule" not in c and isinstance(c["charged_in"], str)
+               for c in added["floating_escrow_sweep"] + added["permuted_line_sweep"])
+    assert "24. THE PATH ON THE LINE AND THE PATH ON THE ESCROW TOGETHER" in out
+    assert "reproduced to the dollar" in out and "Predictions:" in out
+
+
+def test_the_results_file_still_has_section_23_to_the_digit_and_section_24_reproduces_from_it():
+    path = os.path.join(os.path.dirname(__file__), "..", "results", "fill_realism.json")
+    if not os.path.exists(path):
+        pytest.skip("results/fill_realism.json is not in the tree")
+    with open(path) as fh:
+        d = json.load(fh)
+    # section 23's numbers, as written in RESULTS.md
+    v23 = d["stacked_floating_verdicts"]
+    assert v23["section_18_reproduced"] == {"checked": 756, "same_to_the_dollar": 756}
+    assert v23["floating"]["lifetime_line"]["path"] == pytest.approx(1.1905, abs=5e-5)
+    assert len(d["floating_hurdle_sweep"]) == 1512
+    # section 24's keys, the three reproductions it ran, and the identity
+    v = d["floating_escrow_verdicts"]
+    assert v["reproduced"] == {"section_23_path_line": {"checked": 756, "same_to_the_dollar": 756},
+                               "sections_21_22_escrow_path": {"checked": 126, "same_to_the_dollar": 126},
+                               "sections_20_21_flat": {"checked": 882, "same_to_the_dollar": 882}}
+    assert len(d["floating_escrow_sweep"]) == 1008 and len(d["permuted_line_sweep"]) == 4032
+    s = v["compounding_shortfall_identity"]["path, escrow path"]["0-and-30, terminal"]
+    assert s["ended_on_the_line"] == 24 and s["at_the_cap_to_the_dollar_there"] == 24
+    assert all(v["permutations"]["clause_order_holds"].values())
+    # one cell of each sweep rebuilt from the saved surface with the defaults
+    surface = [r for r in d["capacity_surface"] if r["participation"] == 0.2]
+    saved = next(c for c in d["floating_escrow_sweep"] if c["document"] == "path, escrow path" and c["clause"] == "cumulative"
+                 and c["arm"] == "0-and-30, terminal" and c["aum"] == 1e10 and c["participation"] == 0.2)
+    assert saved["escrow_value"] == pytest.approx(saved["lifetime_cap"], rel=1e-9) and saved["clawback"] < 1e-3
+    fresh = floating_escrow_sweep(surface, d["surface_knees"], clauses=("cumulative",),
+                                  arms={"0-and-30, terminal": SIGNING_ARMS["0-and-30, terminal"]},
+                                  documents={"path, escrow path": FLOATING_DOCUMENTS["path, escrow path"]})
+    mine = next(c for c in fresh if c["aum"] == 1e10)
+    assert mine["incentive"] == saved["incentive"] and mine["escrow_value"] == saved["escrow_value"]
+    saved = next(c for c in d["permuted_line_sweep"] if c["line"] == "reversed" and c["clause"] == "hard"
+                 and c["arm"] == "0-and-30, none" and c["aum"] == 1e10 and c["participation"] == 0.2)
+    assert saved["charged_in"] == "2017 2020 2021 2024"
+    fresh = permuted_line_sweep(surface, d["surface_knees"], paths={"reversed": d["permuted_paths"]["reversed"]},
+                                clauses=("hard",), arms=("0-and-30, none",), escrows=("cash",))
+    mine = next(c for c in fresh if c["aum"] == 1e10)
+    assert mine["incentive_paid"] == saved["incentive_paid"] and mine["incentive"] == saved["incentive"]
