@@ -287,6 +287,7 @@ python cancel_replace_study.py --part report   # let a cancel be a re-post, and 
 python replace_share_study.py --part report    # sweep the re-post share where the book survives
 python replace_seed_study.py --part all        # the 0.15 dip on three times the seeds; the 0.30 cells split by the spread at entry
 python replace_decision_study.py --part all    # join or improve in the books that re-post; the 0.15 all-re-post cell on 135 seeds
+python replace_repost_study.py --part all      # the improver re-posts; markouts at three horizons; a pad at 16,000
 python latency_study.py             # what a 15us disadvantage costs a market maker
 python auction_study.py             # the opening auction, where the rules differ
 ```
@@ -397,6 +398,19 @@ against section 8's 17,600 - and the column's last cell, rerun on 135
 seeds, is 70% where 54 pairs had said 74%: a twelve-point step from the
 0.75 cell at 2.4 standard errors, where section 14 could not tell a step
 from a draw.
+Section 16 lets the improver re-post when something steps in front of it,
+with the second message landing 0, 1 or 4 events later, and finds it buys
+the fill six events sooner and three and a half ticks worse: -0.84 ticks a
+quote in the empty book, where the one-shot filled behind the order that
+improved on it at a markout of +2.97 and the re-poster filled first at
+-0.12, because being improved on had put the quote in a queue and the queue
+is where the fill worth having comes from. Being slow saves half of that.
+The same seeds mark the fills out at 50, 250 and 1,000 events and the 2,000
+pad's +3.0 in the empty book is there at all three - none of it is the
+horizon - and a measured row at 16,000 shares, where a held order cannot
+fill in 1,000 events, takes the deep book's break-even from 25,400 to
+15,200 and the 0.15 cells' from 19,000 to 12,000, which section 8's 17,600
+never had.
 
 ### The event-driven backtester
 

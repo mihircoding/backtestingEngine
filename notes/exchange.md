@@ -1527,8 +1527,10 @@ Prediction 7 said the improver's markout would be positive everywhere and it is 
 the quote is filled in six events at an edge of a fifth of a tick and the mid is where it was when
 the dust settles; the value there is the rebate and nothing else. The joined queue in that cell is
 worth +0.85 to +0.98 from 1,400 to 3,400 ahead and +0.63 from 9,400, on fills of 95%, 95%, 89% and
-47%, so the break-even is 25,400 shares — past the 25,000 the prediction allowed by the width of its
-bound, and past section 8's 17,600 by nearly half. With every cancel a re-post the re-posts land
+47%, ~~so the break-even is 25,400 shares — past the 25,000 the prediction allowed by the width of its
+bound, and past section 8's 17,600 by nearly half~~ (section 16: with a measured row at 16,000, where
+the held order never fills, the crossing is 15,200; the 25,400 was a line through a bucket that is at
+zero by 17,400). With every cancel a re-post the re-posts land
 behind the queue at its own price (section 12) and the queue is the touch for the whole horizon; the
 order behind 9,000 shares fills 47% of the time at a markout of 0.95, the order in front of all of
 them fills at once at a markout of nothing, and the one is worth nearly four times the other.
@@ -1573,9 +1575,11 @@ down as the spread reaches 1.7 and 1.3. At 0.15 with every cancel a re-post, 76 
 room where the prediction said under 60; the mean warm spread there is 1.74 ticks, and a book whose
 mean spread is 1.74 ticks ends its warm-up at two ticks or more in 56 books of a hundred.
 
-At 0.15 the re-posts do not move the decision. The break-even is 19,100 shares at 0.75 and 18,500 at
+~~At 0.15 the re-posts do not move the decision. The break-even is 19,100 shares at 0.75 and 18,500 at
 all with the queue held, 19,900 and 19,800 melting, against section 8's 17,600 and section 9's
-18,700 in the uniform book on a stale list; the improved quote is worth +0.53 and +0.49 against
+18,700 in the uniform book on a stale list~~ (section 16: with the 16,000 row the held break-evens are
+12,200 and 12,400, melting 12,700 and 13,100, and the 17,600 and 18,700 are crossings of the same
+kind between the same two pads, in a book that has not been given the row); the improved quote is worth +0.53 and +0.49 against
 section 8's +0.67, and the order 8,300 back is worth +1.03 and +0.91 against +1.15. Every number in
 sections 8 and 9 was on a different cancel stream from these, and the decision they priced is inside
 2,000 shares of the one in a book that re-posts every cancel. The melt is worth 800 to 1,300 shares
@@ -1610,10 +1614,12 @@ melt at 0.15 with every cancel a re-post is worth −2 points to the order behin
 ### What this does not model
 
 - **The improver never re-posts either.** It is a tick in front of the touch and it stays there;
-  a maker who improved and was then improved on would improve again, and the re-posts in these
-  books do exactly that to it — at the half share the spread is 2.5 ticks and often has room for
-  a second improver. Section 6's latency is the cost of that second message, and it is not
-  charged here.
+  a maker who improved and was then improved on would improve again, ~~and the re-posts in these
+  books do exactly that to it~~ (section 16: a re-post from the old touch lands at the improver's
+  price, behind it; what steps in front is a fresh limit order inside the spread, in 23% of the
+  half-share books with room, and improving again is worth −0.84 a quote in the empty book) — at
+  the half share the spread is 2.5 ticks and often has room for a second improver. Section 6's
+  latency is the cost of that second message, and it is not charged here.
 - **The markout horizon is 250 events in every book.** In the empty book the held markout from
   1,000-5,000 back is +3.13 and in the deep one +0.78, and nothing here says how much of either is
   the 250. A markout at the fill, at 50 events and at 1,000 would say
@@ -1624,6 +1630,182 @@ melt at 0.15 with every cancel a re-post is worth −2 points to the order behin
 - **The empty book's column is not monotone and its first crossing is at 155 shares.** That
   number is in the table and in no sentence above that calls it a break-even; a book with nine
   orders in it has no queue to price.
+
+## 16. Let the improver re-post, mark the fills out at three horizons, and find the second message buys the fill six events sooner and three ticks worse
+
+Section 15's improved quote stood a tick in front of the touch and stayed there: when a better bid
+landed in front of it, it was in a queue again, and nothing in the project let it do what every
+re-posting cancel in sections 12-15 did, which is move. Section 15 closed on that, on a markout
+horizon of 250 events that nothing had varied, and on break-evens over 10,000 shares that were
+all interpolations between the 8,000 pad and the 30,000 pad that never fills.
+`replace_repost_study.py` runs section 15's twelve jobs again — the same six cells, the same
+seeds, the same warm books — with three things added per seed. The improver is rested four times:
+once as section 15 rested it, and three times as a re-poster that, whenever a better bid stands in
+front of it and the spread still has room, sends a cancel-and-replace that lands 0, 1 or 4 events
+later a tick in front of whatever the best bid is then (`rest_and_repost()` in
+`exchange/queue_position.py`; one message in flight at a time, and a message that lands after the
+fill, after the bid in front has gone, or into a spread with no room is dropped). Section 6 priced
+latency in microseconds against a taker at 50; this book has no clock, so latency is in events,
+and 0 is section 12's free and instant re-post. A sixth pad, 16,000 shares, is joined held and
+melting beside section 10's five. And the improvers and the 0, 500 and 2,000 pads have the flow
+run 1,000 events past the horizon and their fills marked at 50, 250 and 1,000 events. None of this
+draws a random number, so the one-shot improver and the five pads are section 15's runs event for
+event, and the report rebuilds all six of section 15's decision tables and all six of its bucket
+tables from them and checks them against the saved file to the digit before it reads anything new.
+All twelve are identical. Twelve jobs, about seven and a half minutes on two cores.
+
+Eight predictions were written before anything ran and `repost_verdicts()` scores them. Four
+held: the one-shot improver is improved on before it fills in 31%, 23%, 15% and 0% of the books
+with room across the 0.30 shares; the re-poster at 0 sends 0.35 messages a quote at most and at 4
+events 13 of its 34 messages land; the decision at the half share does not move; and the
+improver's own markout is flat across horizons. Four failed, and three of the four are the section.
+
+### The improver four ways
+
+| cell, books with room | improver | fills / events / edge / markout / **value** | improved on / moved / ticks paid | gain / per message |
+|---|---|---|---|---:|
+| 0.30, none, 55 | one-shot | 98% / 7.0 / +1.68 / +1.87 / **+2.03** | 31% / — / — | — |
+| | re-post at 0 | 100% / 5.5 / +1.31 / +0.99 / **+1.19** | 31% / 29% / 1.00 | −0.84 / −2.44 |
+| | re-post at 1 | 100% / 5.9 / +1.47 / +0.86 / **+1.06** | 31% / 22% / 0.71 | −0.97 / −2.42 |
+| | re-post at 4 | 100% / 6.2 / +1.49 / +1.42 / **+1.62** | 31% / 16% / 0.56 | −0.41 / −1.14 |
+| 0.30, half, 56 | one-shot | 98% / 6.0 / +0.84 / +0.38 / **+0.57** | 23% / — / — | — |
+| | re-post at 0 | 100% / 5.7 / +0.69 / +0.35 / **+0.55** | 23% / 11% / 0.45 | −0.02 / −0.16 |
+| | re-post at 1 | 100% / 5.9 / +0.79 / +0.61 / **+0.81** | 23% / 7% / 0.34 | +0.24 / +1.89 |
+| | re-post at 4 | 100% / 6.0 / +0.78 / +0.51 / **+0.71** | 23% / 5% / 0.30 | +0.14 / +0.96 |
+| 0.30, 0.75, 41 | one-shot | 100% / 6.5 / +0.43 / +0.39 / **+0.59** | 15% / — / — | — |
+| | re-post at 0 | 100% / 6.5 / +0.38 / +0.26 / **+0.46** | 15% / 5% / 0.10 | −0.13 / −2.75 |
+| | re-post at 4 | 100% / 6.5 / +0.43 / +0.39 / **+0.59** | 15% / 0% / 0.00 | 0.00 / — |
+| 0.30, all, 19 | one-shot | 100% / 5.5 / +0.21 / −0.03 / **+0.17** | 0% / — / — | — |
+| 0.15, all, 76 | one-shot | 100% / 5.3 / +0.47 / +0.29 / **+0.49** | 9% / — / — | — |
+| | re-post at 0 | 100% / 5.2 / +0.43 / +0.25 / **+0.45** | 9% / 3% / 0.05 | −0.04 / −1.50 |
+
+Values are expected ticks per quote with the rebate in, as in section 15, over the books with
+room; the one-shot rows are section 15's to the digit. "Improved on" is the share of books in
+which a better bid stood in front of the quote at some event before its fill; "moved" the share
+in which a re-post landed; "ticks paid" the mean of the final price less the entry price over
+the filled quotes; the gain is the re-poster's value less the one-shot's, and "per message" is
+the gain divided by the messages sent per quote — the most a maker could pay for the message and
+be no worse off than not sending it. At all nothing stands in front of the improver in any of 19
+books, since the spread it leaves is 1.05 ticks, and no message is ever sent; at 0.15 the
+re-poster moves in one, two and one books, and the rows are in the table because the
+reproduction is, not because they say anything.
+
+Prediction 1 held, and the number under it is the one to keep: at the half share the improver is
+improved on in 13 of 56 books, and what improves on it is mostly not a re-post. A re-post moves a
+tick toward the touch and the improver is the touch, so a re-post from the old touch lands at the
+improver's price, behind it, and only an order already there and moved again goes past it;
+section 15's closing bullet had the re-posts doing it. What lands in front is a fresh passive
+limit order placed inside the spread the improver left, 3.6 ticks wide at none, 2.2 at the half,
+1.4 at 0.75, and the 31%, 23%, 15%, 0% is that spread. Prediction 2 then said re-posting would cost
+the quote 0.05 to 0.50 ticks at none and at the half, and it failed on both sides: −0.84 at none,
+−0.02 at the half. The empty book is the clean reading. In the 16 books of 55 where the
+re-poster at 0 moved, the one-shot filled 15 times, at event 13, at an edge of +2.17 and a markout
+of +2.97, worth +2.97 a quote; the re-poster filled all 16, at event 7, at an edge of +0.88 and a
+markout of −0.12, worth +0.08, having paid 3.44 ticks over 1.19 re-posts per book. The fresh bid
+that landed in front of it sat about two ticks over it, the re-post went a tick past that, and the sell that then came through paid the improver's edge and nothing after it — the
+same sell that, with the one-shot still a tick off the old touch, cleared the fresh order first,
+reached the improver behind it, and left a mid that came back three ticks over its price. The
+second message buys the fill six events sooner and three and a half ticks worse. Section 15 said
+the tick buys the first print and the worst price; the second tick buys the first print again,
+and the price is worse by the width of the spread the first one had been improved into.
+
+That is also why the one-shot was worth what it was. Split the one-shot's +0.57 at the half share
+by whether anything stepped in front of it: the 43 books where it filled first, at event 4, are
+worth +0.22 a quote, and the 13 where it was improved on and filled behind the improver, at event
+13, are worth +1.72. At 0.75 the split is +0.44 against +1.45 on 35 and 6, at 0.15 with every
+cancel a re-post +0.45 against +0.84 on 69 and 7. Being improved on is what the improved quote
+had going for it: it put the quote in a queue, and in this book a fill from a queue is the fill
+worth having. Nothing in the re-poster's columns at the half share says otherwise, and nothing in
+them says anything: it moves in 6, 4 and 3 books of 56 at the three latencies, and its gain
+there is −0.22, +3.29 and +2.56 a book on samples of that size, which is where predictions 2 and 3
+went — the half-share gains are +0.24 at 1 event and +0.14 at 4 against −0.02 at 0, not the
+monotone closing the prediction asked for, and they are three and four books. Where the sample is
+there, at none, latency does one thing: the message lands in 29%, 22% and 16% of the books as
+the fill beats it more often, the loss per landing is the same 3.3 to 3.4 ticks, and the loss
+per quote is 0.84, 0.97 and 0.41. A message is worth −2.44 ticks a quote at 0 events and −1.14
+at 4. Section 6 had fifteen microseconds worth 80% of the business; here being four events slow
+on the second message saves half of what the message costs, because the thing the message does
+is take the quote out of the queue the first improver had put it in.
+
+### Three horizons
+
+| cell | order | filled | edge at fill | markout at 50 | at 250 | at 1,000 |
+|---|---|---:|---:|---:|---:|---:|
+| 0.30, none | improver, one-shot | 54 | +1.68 ± 0.20 | +2.17 ± 0.55 | +1.87 ± 1.19 | +1.98 ± 1.76 |
+|            | 2,000 pad, held    | 42 | +1.71 ± 0.19 | +3.06 ± 0.64 | +3.00 ± 0.88 | +3.24 ± 1.49 |
+|            | 2,000 pad, melting | 48 | +1.40 ± 0.12 | +2.23 ± 0.40 | +1.46 ± 0.91 | +1.28 ± 1.62 |
+| 0.30, half | improver, one-shot | 55 | +0.84 ± 0.10 | +0.33 ± 0.29 | +0.38 ± 0.45 | +0.11 ± 0.66 |
+|            | 2,000 pad, held    | 42 | +1.62 ± 0.13 | +2.02 ± 0.26 | +1.65 ± 0.42 | +2.13 ± 0.60 |
+|            | 2,000 pad, melting | 47 | +1.32 ± 0.10 | +1.60 ± 0.17 | +2.35 ± 0.47 | +1.85 ± 0.59 |
+| 0.30, all  | improver, one-shot | 19 | +0.21 ± 0.06 | +0.03 ± 0.11 | −0.03 ± 0.12 | −0.08 ± 0.14 |
+|            | 2,000 pad, held    | 17 | +0.82 ± 0.06 | +1.03 ± 0.12 | +0.85 ± 0.10 | +1.00 ± 0.13 |
+| 0.15, all  | improver, one-shot | 76 | +0.47 ± 0.05 | +0.32 ± 0.10 | +0.29 ± 0.13 | +0.11 ± 0.12 |
+|            | 2,000 pad, held    | 66 | +1.02 ± 0.05 | +1.39 ± 0.09 | +1.16 ± 0.12 | +1.02 ± 0.11 |
+
+Ticks over the filled quotes, the ± a standard error of the mean, the 250 column section 15's
+markout. Prediction 6 said the empty book's +2.30 was a reversion still under way at 50 events
+and done by 250 — the 50 at least 0.8 under the 250 — and it failed the other way: +3.06, +3.00,
++3.24. None of the +2.30 is the horizon. The order 2,000 back filled at an edge of +1.71, and
+within 50 events the mid was 1.3 ticks further over its price than it was at the fill, and it was
+there at 250 and at 1,000; what the horizon adds is the standard error, 0.64 to 0.88 to 1.49,
+which is a mean-reverting mid wandering. The same holds at the half share, +2.02, +1.65, +2.13
+on an edge of +1.62, and the held order in the deep 0.30 book is within 0.2 of its edge at all three.
+The one 2,000-pad column that moves is the 0.15 one: +1.39, +1.16, +1.02 on an edge of +1.02,
+which is a bounce of 0.4 ticks at 50 events that is gone by 1,000, so in that book section 15's
++1.16 is 0.14 of a tick of horizon and the honest markout is the edge. Prediction 7 held: the
+improver's 1,000 and 50 are within 0.22 of each other in every cell. It fills in four to seven
+events on a sell that reaches the front of the book, and there is nothing for the mid to come
+back from; the pad's markout over its edge is the sell that cleared 2,000 shares, and that sell's
+mid is back inside 50 events.
+
+### A row at 16,000
+
+| cell | 8,000 pad, held / melt | 16,000 pad, held / melt | break-even held, s.15 → now | melt, s.15 → now |
+|---|---|---|---:|---:|
+| 0.30, none | 5% +0.06 / 69% +1.72 | 0% 0.00 / 45% +0.88 | 155 → 155 | 156 → 156 |
+| 0.30, half | 11% +0.09 / 29% +0.64 | 0% 0.00 / 2% +0.02 | 5,900 → 5,900 | 10,500 → 9,000 |
+| 0.30, 0.75 | 29% +0.46 / 27% +0.47 | 0% 0.00 / 0% 0.00 | 7,500 → 7,500 | 7,700 → 7,700 |
+| 0.30, all  | 47% +0.63 / 47% +0.54 | 0% 0.00 / 0% 0.00 | 25,400 → 15,200 | 24,300 → 14,800 |
+| 0.15, 0.75 | 59% +1.03 / 59% +1.12 | 0% 0.00 / 3% +0.04 | 19,100 → 12,200 | 19,900 → 12,700 |
+| 0.15, all  | 66% +0.91 / 63% +1.02 | 8% +0.08 / 9% +0.11 | 18,500 → 12,400 | 19,800 → 13,100 |
+
+Fill rate and value at each pad over the books with room; the 8,000 column is section 15's. The
+held order 16,000 back never fills in five cells of six and fills 8% of the time in the sixth,
+because the touch trades about ten shares an event (section 10) and 1,000 events is 10,000
+shares: a queue of 16,000 cannot be cleared inside the horizon, and the held fill rate from 8,000
+to 16,000 goes from 47-66% to nothing. Prediction 8 asked for 10-30% at all and failed on its
+first clause. So section 15's 25,400 at all was a line drawn from +0.63 at 9,400 to zero at
+31,400 through a bucket that is already at zero by 17,400, and with the row there the crossing is
+15,200 — ten thousand shares nearer, and under the 17,600 section 15 had it past by nearly half.
+The two 0.15 cells go from 19,100 and 18,500 to 12,200 and 12,400, under the 14,000 the
+prediction allowed, and section 15's sentence that the re-posts do not move the decision at 0.15
+was comparing one interpolation to another: section 8's 17,600 and section 9's 18,700 are
+crossings between the same 8,000 and 30,000 pads, and a 16,000 pad has not been run in those
+books. The melting order 16,000 back in the empty book fills 45% of the time and is worth +0.88,
+half the queue in front of it gone by cancel, which is section 9's melt at its loudest; the cells
+with re-posts melt it 16-52% and it fills in at most seven books of 76. Nothing under 10,000
+shares moved: the three break-evens there are between the 2,000 and 8,000 pads, where the rows
+were measured, and they are the same to the share. Prediction 5 held on the same ground: with the
+best of the three re-posters in the one-shot's place at the half share, the held break-even is
+4,900 and the 2,000 pad held beats it by 0.58.
+
+### What this does not model
+
+- **The re-poster moves in 6 books of 56 at the half share and 16 of 55 in the empty book.**
+  The empty-book numbers are the finding and the half-share ones are a draw. A re-poster that
+  improves on entry only when the spread is three ticks or more, or a cell with the spread
+  conditioned at entry as section 14 did, would put the mechanism where the sample is.
+- **The message is priced at what it did to the quote, not at a fee.** No venue here charges per
+  message and section 6 has no message count; the −2.44 ticks a quote is a break-even, and a
+  maker with a cancel-to-fill ratio to keep under would charge it differently.
+- **Section 8's and 9's 17,600 and 18,700 are interpolations across the same bucket.** The 0.15
+  cells here say the row at 16,000 takes 6,000 to 7,000 shares off that kind of crossing; the
+  uniform book on a stale list has not been given the row, so the comparison in section 15 and
+  in this section's table is still to an interpolation.
+- **1,000 events is 10,000 shares at the touch.** Every held break-even over 10,000 is now a
+  crossing to a row that cannot fill inside the horizon, which prices the queue by the window
+  and not by the queue. Section 8 ran 4,000 events once; the 16,000 pad on that horizon is the
+  number these break-evens are standing in for.
 
 ## What isn't modeled
 
@@ -1661,6 +1843,13 @@ melt at 0.15 with every cancel a re-post is worth −2 points to the order behin
   books and finds the tick is worth the rebate where the re-posts land: +0.57 a quote at the
   half share against +1.4 to +2.1 for joining 2,000 behind, +0.17 with every cancel a re-post,
   and a break-even that goes from 155 shares in the empty book to 25,400 in the deep one.
+  Section 16 lets the improver re-post when it is improved on and finds the second message buys
+  the fill six events sooner and three and a half ticks worse, −0.84 a quote in the empty book,
+  because being improved on had put the quote in a queue and the queue is where the fill worth
+  having comes from; the 2,000 pad's markout is at the fill and not the horizon, +3.06, +3.00,
+  +3.24 at 50, 250 and 1,000 events; and a measured row at 16,000, where a held order cannot
+  fill in 1,000 events, takes the deep book's break-even from 25,400 to 15,200 and the 0.15
+  cells' from 19,000 to 12,000.
 - Agents have no memory, no inventory, and no information — which is exactly what makes it a
   valid null model, exactly what makes the depth magnitudes wrong, and, per section 8, exactly
   why adverse selection comes out with the wrong sign here.

@@ -599,3 +599,188 @@ def focus_verdicts(uniform: dict, focused: dict[float, dict]) -> list[dict]:
          "held": all(v is not None and v <= 0.05 for v in held_gap.values())},
     ]
     return verdicts
+
+
+# ---------- section 16: let the improver re-post ----------
+
+@dataclass(frozen=True)
+class RepostOutcome(MakerOutcome):
+    """A resting order that may have moved: MakerOutcome plus where it
+    started, how often it was stepped in front of, what it sent, and the mid
+    at more than one horizon after its fill. `price` is where it was when it
+    filled or gave up; `entry_price` is where it was first rested."""
+
+    entry_price: float = 0.0
+    improved_on: int = 0       # hooks at which a better bid stood in front of it, unfilled
+    sent: int = 0              # cancel-and-replace messages it sent
+    reposts: int = 0           # of those, the ones that landed and moved it
+    marks: tuple = ()          # mid at each horizon in `markouts` after the fill
+
+    def markout_at(self, k: int) -> float | None:
+        """Mid minus our price at the k-th requested horizon, in ticks."""
+        if not self.marks or self.marks[k] is None:
+            return None
+        return (self.marks[k] - self.price) / TICK
+
+    def as_maker(self) -> MakerOutcome:
+        """The section 8-15 view of the same order, field for field."""
+        return MakerOutcome(**{f: getattr(self, f) for f in MakerOutcome.__dataclass_fields__})
+
+
+def rest_and_repost(book: LimitOrderBook, improve_ticks: int = 0,
+                    pad: int = 0, size: int = ORDER_SIZE,
+                    horizon: int = HORIZON_EVENTS,
+                    markout: int = MARKOUT_EVENTS,
+                    seed: int = 0, melt: bool = False,
+                    pad_lot: int = PAD_LOT,
+                    cancel_focus: float = 1.0,
+                    p_cancel: float | None = None,
+                    p_replace: float = 0.0,
+                    repost: bool = False, latency: int = 0,
+                    markouts: tuple = (), after: int = 0) -> RepostOutcome | None:
+    """rest_one_order() with two things added, and nothing changed.
+
+    repost=True lets the order under study do what every re-posting cancel in
+    sections 12-15 did to it: when a better bid stands in front of it and the
+    spread still has room, it sends a cancel-and-replace that lands `latency`
+    events later, a tick in front of whatever the best bid is then. One
+    message is in flight at a time; a message that lands after the order
+    filled, after the bid in front left, or into a spread with no room is
+    dropped. Section 6 priced latency in microseconds against a taker at
+    50; this book has no clock, so latency is counted in events, and 0 is
+    section 12's free and instant re-post. The hook draws nothing, so the
+    flow is the same stream of events whether or not the order moves.
+
+    markouts asks for the mid at more than one horizon after the fill, and
+    `after` runs the flow that many events past the horizon so the longest
+    of them can be read. Fills past the horizon do not count: at the last
+    event of the horizon the order's place is recorded and the order is
+    withdrawn. mid_after is still read inside the horizon, as rest_one_order
+    reads it, so with repost=False and after=0 the MakerOutcome fields are
+    rest_one_order's to the digit (tests/exchange/test_replace_repost.py).
+    """
+    best_bid, best_ask = book.best_bid(), book.best_ask()
+    if best_bid is None or best_ask is None:
+        return None
+
+    price = to_tick(best_bid + improve_ticks * TICK)
+    if price >= best_ask:
+        return None
+
+    natural = sum(q for p, q in book.depth(Side.BUY, levels=50) if p == price)
+
+    pad_ids: list[int] = []
+    if pad > 0:
+        lots = [pad_lot] * (pad // pad_lot) + ([pad % pad_lot] if pad % pad_lot else [])
+        if not melt:
+            lots = [pad]
+        for lot in lots:
+            pad_id, _ = book.add_limit_order(Side.BUY, price, lot,
+                                             participant_id="ahead")
+            pad_ids.append(pad_id)
+
+    order_id, immediate = book.add_limit_order(Side.BUY, price, size,
+                                               participant_id="maker")
+    if immediate:
+        return None
+
+    ahead = book.queue_ahead(order_id)
+    if ahead is None:
+        return None
+
+    ahead_ids: set[int] = set()
+    for resting in book.bids[price]:
+        if resting.order_id == order_id:
+            break
+        if resting.active:
+            ahead_ids.add(resting.order_id)
+
+    mid_at_entry = book.mid_price()
+    entry_price = price
+    mids: list[float] = []
+    state = {"id": order_id, "price": price, "filled": 0, "traded_ahead": 0,
+             "fill_event": None, "ahead_at_exit": None, "land_at": None,
+             "improved_on": 0, "sent": 0, "reposts": 0}
+
+    def room(live_book: LimitOrderBook):
+        """(best bid, the price a re-post would take) when a better bid stands
+        in front of us and the spread leaves room for a tick in front of it."""
+        bb, ba = live_book.best_bid(), live_book.best_ask()
+        if bb is None or ba is None or bb <= state["price"]:
+            return None
+        target = to_tick(bb + TICK)
+        return target if target < ba else None
+
+    def land(live_book: LimitOrderBook) -> None:
+        target = room(live_book)
+        if target is None:
+            return
+        live_book.cancel(state["id"])
+        new_id, trades = live_book.add_limit_order(Side.BUY, target, size,
+                                                   participant_id="maker")
+        assert not trades
+        state["id"], state["price"] = new_id, target
+        state["reposts"] += 1
+
+    def watch(i: int, live_book: LimitOrderBook, trades) -> None:
+        mid = live_book.mid_price()
+        mids.append(mid if mid is not None else (mids[-1] if mids else mid_at_entry))
+        if i >= horizon:
+            return               # past the horizon the flow runs only to be marked against
+        for trade in trades:
+            if trade.maker_id == state["id"]:
+                state["filled"] += trade.quantity
+                if state["fill_event"] is None:
+                    state["fill_event"] = i
+                    state["ahead_at_exit"] = 0
+            elif trade.maker_id in ahead_ids and state["fill_event"] is None:
+                state["traded_ahead"] += trade.quantity
+        unfilled = state["fill_event"] is None
+        if unfilled and live_book.best_bid() is not None \
+                and live_book.best_bid() > state["price"]:
+            state["improved_on"] += 1
+        if repost and unfilled:
+            if state["land_at"] is not None and i >= state["land_at"]:
+                state["land_at"] = None
+                land(live_book)
+            if state["land_at"] is None and room(live_book) is not None:
+                state["sent"] += 1
+                state["land_at"] = i + latency
+                if latency == 0:
+                    state["land_at"] = None
+                    land(live_book)
+        if i == horizon - 1:
+            if unfilled:
+                still = live_book.queue_ahead(state["id"])
+                state["ahead_at_exit"] = still if still is not None else 0
+            live_book.cancel(state["id"])
+
+    protect = [order_id] if melt else [order_id, *pad_ids]
+    simulate(book, n_events=horizon + after, seed=seed + 7919, hook=watch,
+             protected_ids=protect, cancel_focus=cancel_focus,
+             p_cancel=p_cancel, p_replace=p_replace)
+
+    fill_event = state["fill_event"]
+    ahead_at_exit = state["ahead_at_exit"]
+    if ahead_at_exit is None:
+        ahead_at_exit = 0
+    cancelled_ahead = max(ahead - ahead_at_exit - state["traded_ahead"], 0)
+    mid_at_fill = mids[fill_event] if fill_event is not None else None
+    mid_after = None
+    marks: tuple = ()
+    if fill_event is not None:
+        mid_after = mids[min(fill_event + markout, horizon - 1)]
+        marks = tuple(mids[min(fill_event + k, len(mids) - 1)] for k in markouts)
+    else:
+        marks = tuple(None for _ in markouts)
+
+    return RepostOutcome(price=state["price"], ahead=ahead, natural_ahead=natural,
+                         size=size, filled=min(state["filled"], size),
+                         fill_event=fill_event, mid_at_entry=mid_at_entry,
+                         mid_at_fill=mid_at_fill, mid_after=mid_after,
+                         ahead_at_exit=ahead_at_exit,
+                         traded_ahead=state["traded_ahead"],
+                         cancelled_ahead=cancelled_ahead,
+                         entry_price=entry_price,
+                         improved_on=state["improved_on"], sent=state["sent"],
+                         reposts=state["reposts"], marks=marks)
