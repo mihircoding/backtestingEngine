@@ -273,7 +273,7 @@ earning years: the escrow's best case and the compounding line's worst.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 519 passed
+python -m pytest -q                 # 528 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
@@ -303,6 +303,7 @@ python replace_share_study.py --part report    # sweep the re-post share where t
 python replace_seed_study.py --part all        # the 0.15 dip on three times the seeds; the 0.30 cells split by the spread at entry
 python replace_decision_study.py --part all    # join or improve in the books that re-post; the 0.15 all-re-post cell on 135 seeds
 python replace_repost_study.py --part all      # the improver re-posts; markouts at three horizons; a pad at 16,000
+python replace_wide_study.py --part all        # the improver split by the spread at entry; the re-poster in 93 wide books; six pads at 4,000 events
 python latency_study.py             # what a 15us disadvantage costs a market maker
 python auction_study.py             # the opening auction, where the rules differ
 ```
@@ -426,6 +427,20 @@ horizon - and a measured row at 16,000 shares, where a held order cannot
 fill in 1,000 events, takes the deep book's break-even from 25,400 to
 15,200 and the 0.15 cells' from 19,000 to 12,000, which section 8's 17,600
 never had.
+Section 17 splits the improver by the spread it was placed into and the
+half share's +0.57 comes apart: -0.49 in the 24 books placed into a two-tick
+spread, where the improver buys at the mid of a narrow instant that the next
+thousand events take back by a tick, and +1.37 in the 32 with room. The
+re-poster tried only where it can be improved on - 180 new books warmed, 61
+wide, 93 with section 16's - is the empty book's number at the half share
+too, -0.56 ticks a quote and -2.25 a book it moved in, so section 16's
+six-book draw was a draw; being four events slow takes 37% off, not half.
+And six pads at 4,000 events in the three cells whose break-even was over
+10,000 find there is no break-even: the held order 16,000 back fills 79% to
+88% of the time, 30,000 back 21% to 62%, and the joined order is worth more
+than the improver at every pad, so sections 8, 15 and 16's 17,600, 25,400
+and 15,200 were crossings of a column that reached zero because the window
+closed on it.
 
 ### The event-driven backtester
 
