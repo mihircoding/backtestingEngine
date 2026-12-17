@@ -267,13 +267,32 @@ charge — $37.3bn to $58.8bn across nine lines that compound to the same
 is perf of what stands over a line every order draws in the same place.
 And this decade's rates came after the charges and under the fund's
 earning years: the escrow's best case and the compounding line's worst.
+The twenty-second runs the stacked clause — the catch-up on the
+compounding line, whose deflated charges do not telescope — on the same
+documents with the escrow on its own path, and reads every interim walk
+December by December. The stacked escrow stands over its cap by 70% of
+the growth less what the clause withheld along the way, to the dollar in
+every cell with a cap, and this decade's path withholds 2024: in a fund
+that caught up in 2024 the room is nothing and the test returns 70% of the
+growth, in one that did not it is a quarter of the charges and the test
+returns nothing, so the $10bn fund that the compounding hurdle had at its
+cap to the dollar is $321m under it on the stacked clause. The window
+under the interim test with an escrow that earns is the same cells with
+different refunds in every one, because the December that bites is the
+one the fund is under its lifetime line in, when the cap is nothing and
+the whole escrow comes back. And under the interim test the compounding
+hurdle's refund each December is 30% of the shortfall under the line less
+70% of every earlier refund inflated at the line's rates, 546 Decembers of
+546, so the manager ends under the cap by 70% of what he gave back: a
+yearly test on this clause is a hurdle on the refunds, not the terminal
+test paid early.
 [RESULTS.md](RESULTS.md) has all of it, and the corrections.
 
-510 tests.
+536 tests.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                 # 528 passed
+python -m pytest -q                 # 536 passed
 
 # the two halves together
 python fill_realism.py              # fill models compared, the headline result
@@ -282,6 +301,7 @@ python fill_realism.py --section 21   # the clauses under the clawback at two-an
 python fill_realism.py --section 22   # the catch-up at 80% and 50%, and the escrow path on the other two clauses
 python fill_realism.py --section 23   # the stacked clause at 80% and 50%, and a hurdle that floats to the treasury rate
 python fill_realism.py --section 24   # the path on the line and on the escrow together, and the decade's rates handed to other years
+python fill_realism.py --section 25   # the stacked clause with the escrow on its own path, and the interim test December by December
 
 # the strategy side
 python run_backtest.py              # synthetic + SPY, writes engine_backtest.png

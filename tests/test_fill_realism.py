@@ -763,7 +763,7 @@ def test_a_section_run_refuses_a_different_tape_but_not_a_rerounded_one():
 def test_a_section_that_prints_beside_an_earlier_one_says_so_when_it_is_missing(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 25))
+    assert list(sections) == list(range(1, 26))
     # section 9 prints against section 8's rows; with nothing on disk it has to stop
     with pytest.raises(SystemExit, match="section 8"):
         sections[9]({})
@@ -1215,7 +1215,7 @@ def test_the_comparison_reads_each_schedule_against_two_and_twenty_and_scores_th
 def test_section_15_walks_every_cell_at_every_schedule_and_needs_the_yearly_curve(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 25))
+    assert list(sections) == list(range(1, 26))
     with pytest.raises(SystemExit, match="section 11"):
         sections[15]({"bars": 2520})
     stale = {"capacity_surface": [{"aum": 1e9, "participation": 0.1, "final": 1.1e9,
@@ -2676,7 +2676,7 @@ def test_the_verdicts_score_nine_predictions_and_run_the_three_reproductions_whe
 def test_section_24_needs_sections_20_to_23_and_adds_keys_only(capsys):
     prices, opens, volumes = _tape()
     sections = _sections(prices, opens, volumes, quick=True)
-    assert list(sections) == list(range(1, 25))
+    assert list(sections) == list(range(1, 26))
     col = _column([-100e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6])
     have = {"capacity_surface": col, "surface_knees": [], "bars": 2520}
     with pytest.raises(SystemExit, match="section 20"):
@@ -2741,3 +2741,306 @@ def test_the_results_file_still_has_section_23_to_the_digit_and_section_24_repro
                                 clauses=("hard",), arms=("0-and-30, none",), escrows=("cash",))
     mine = next(c for c in fresh if c["aum"] == 1e10)
     assert mine["incentive_paid"] == saved["incentive_paid"] and mine["incentive"] == saved["incentive"]
+
+
+# ---------- section 25: the stacked clause with the escrow on its own path, and the identity under the interim test ----------
+
+from fill_realism import (STACKED_DOCUMENTS, STACKED_DOCUMENT_CLAUSES, STACKED_ESCROW_KEYS, _cash_twin,
+                          interim_refund_identity, stacked_escrow_gap, stacked_escrow_sweep, stacked_escrow_verdicts)
+
+
+def test_the_stacked_document_sweep_runs_the_clauses_on_every_document_and_the_cash_ones_are_the_files_rows():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    docs = {k: v for k, v in STACKED_DOCUMENTS.items() if k in ("flat 5%, cash", "flat 5%, escrow path", "path, cash", "path, escrow path")}
+    cells = stacked_escrow_sweep(col, [], documents=docs)
+    assert len(cells) == len(docs) * len(STACKED_DOCUMENT_CLAUSES) * len(SIGNING_ARMS) * len(col)
+    assert {c["document"] for c in cells} == set(docs) and {c["clause"] for c in cells} == set(STACKED_DOCUMENT_CLAUSES)
+    by = {(c["document"], c["clause"], c["arm"], c["aum"]): c for c in cells}
+    # section 23's stacked rows at the flat line in cash, cell for cell
+    s23 = {(c["clause"], c["arm"], c["aum"]): c for c in stacked_rate_sweep(col, [], hurdles=(0.05,))}
+    for (doc, clause, arm, aum), c in by.items():
+        if doc == "flat 5%, cash" and clause != "cumulative":
+            t = s23[(clause, arm, aum)]
+            assert c["incentive"] == t["incentive"] and c["investor_net"] == t["investor_net"] and c["catch"] == t["catch"]
+    # section 23's path line in cash on the compounding hurdle
+    s23p = {(c["arm"], c["aum"]): c for c in floating_hurdle_sweep(col, [], clauses=("cumulative",), lines={"path": HURDLE_LINES["path"]})}
+    for (doc, clause, arm, aum), c in by.items():
+        if doc == "path, cash" and clause == "cumulative":
+            assert c["incentive"] == s23p[(arm, aum)]["incentive"] and c["charged_years"] == s23p[(arm, aum)]["charged_years"]
+    # the arms with no test do not see the escrow, and the gap against the
+    # cap is filed on the clawed arms only
+    for (doc, clause, arm, aum), c in by.items():
+        if doc.endswith("escrow path"):
+            twin = by[(_cash_twin(doc), clause, arm, aum)]
+            if arm.endswith("none") or arm.endswith("plain"):
+                assert c["incentive"] == twin["incentive"] and c["escrow_over_the_cap"] is None
+            else:
+                assert c["escrow_over_the_cap"] == c["escrow_value"] - c["lifetime_cap"]
+                if arm.endswith("terminal"):
+                    assert c["incentive_paid"] == twin["incentive_paid"]     # the same NAV until the test
+    # the December-by-December reading is on the compounding clauses' interim arms
+    assert all(("refunds" in c) == (c["arm"].endswith("interim") and c["clause"] in STACKED_DOCUMENT_CLAUSES) for c in cells)
+    assert _cash_twin("flat 8%, escrow path") == "flat 8%, cash" and _cash_twin("path, cash") == "path, cash"
+    row = _slim(by[("path, escrow path", "cumulative catch_up 50%", "0-and-30, terminal", 1e9)], STACKED_ESCROW_KEYS)
+    assert "schedule" not in row and row["document"] == "path, escrow path" and "escrow_over_the_cap" in row
+
+
+def test_the_escrow_stands_over_the_cap_by_the_cash_gap_plus_one_minus_the_slope_of_the_growth():
+    # the cap is linear in the escrow: slope perf past the lifetime finish,
+    # slope c short of it, so escrow - cap is the cash gap plus (1 - slope)
+    # of the growth
+    base = {"perf": 0.3, "catch": 0.8, "incentive_paid": 100e6, "clawback": 0.0, "incentive": 100e6}
+    cash = {**base, "lifetime_cap": 110e6, "over_the_line": 500e6, "lifetime_catch_up_finish": 200e6,
+            "escrow_value": 100e6, "escrow_over_the_cap": -10e6}
+    esc = {**base, "escrow_value": 120e6, "lifetime_cap": 110e6 + 0.3 * 20e6, "over_the_line": 520e6,
+           "lifetime_catch_up_finish": 200e6, "escrow_over_the_cap": 120e6 - 116e6, "clawback": 4e6, "incentive": 116e6}
+    g = stacked_escrow_gap(esc, cash)
+    assert g["regime"] == "finished" and g["slope"] == 0.3 and g["growth"] == 20e6 and g["cash_gap"] == -10e6
+    assert g["predicted"] == pytest.approx(-10e6 + 0.7 * 20e6) and g["holds"] and g["same_charges"]
+    # short of the finish the slope is the catch-up rate
+    cash2 = {**cash, "over_the_line": 150e6, "lifetime_cap": 0.8 * 150e6, "escrow_over_the_cap": 100e6 - 120e6}
+    esc2 = {**esc, "over_the_line": 170e6, "lifetime_cap": 0.8 * 170e6, "escrow_over_the_cap": 120e6 - 136e6, "clawback": 0.0,
+            "incentive": 120e6}
+    g = stacked_escrow_gap(esc2, cash2)
+    assert g["regime"] == "short" and g["slope"] == 0.8 and g["holds"] and g["predicted"] == pytest.approx(-20e6 + 0.2 * 20e6)
+    # on different sides there is no one slope, and a cap of nothing has none
+    assert stacked_escrow_gap(esc, cash2)["regime"] == "mixed" and stacked_escrow_gap(esc, cash2)["predicted"] is None
+    assert stacked_escrow_gap(esc, {**cash, "lifetime_cap": 0.0})["regime"] == "floored"
+    # on the plain compounding hurdle the finish is nowhere and the slope is perf
+    assert stacked_escrow_gap({**esc, "lifetime_catch_up_finish": None}, {**cash, "lifetime_catch_up_finish": None})["slope"] == 0.3
+    # and on a real walk: the stacked clause with the escrow on the line's
+    # path against the same walk in cash
+    path = {"2015": 0.01, "2016": 0.03, "2017": 0.05, "2018": 0.02, "2019": 0.04}
+    col = _column([300e6, -50e6, 200e6, 150e6, 250e6])
+    kw = dict(mgmt=0.0, perf=0.3, hurdle=path, clawback="terminal", form="catch_up", catch=1.0, cumulative=True)
+    w_cash = fund_walk(col, 1e9, None, **kw)
+    w_esc = fund_walk(col, 1e9, None, escrow="treasury", escrow_rate=path, **kw)
+    life = w_esc["schedule"][-1]["lifetime_line"] / 1e9
+    cap = lambda w: hurdle_incentive(w["final_nav"] + w["incentive"], 1e9, 0.3, life - 1.0, "catch_up", 1.0)
+    finish = 1e9 * (life - 1.0) * 0.3 / 0.7
+    assert w_esc["final_nav"] + w_esc["incentive"] - 1e9 * life > finish       # past the lifetime finish
+    growth = w_esc["escrow_value"] - w_esc["incentive_paid"]
+    assert growth > 0 and w_esc["incentive_paid"] == w_cash["incentive_paid"]
+    assert w_esc["escrow_value"] - cap(w_esc) == pytest.approx((w_cash["incentive_paid"] - cap(w_cash)) + 0.7 * growth, rel=1e-9)
+
+
+def test_under_the_interim_test_a_refund_is_perf_of_the_shortfall_less_the_earlier_refunds_at_the_line():
+    # the compounding hurdle with the escrow earning the line's own rates:
+    # a charged December returns nothing, a refund is perf of the shortfall
+    # under the compounding line less (1 - perf) of every earlier refund at
+    # the line's rates, capped at the escrow, the terminal test returns
+    # nothing, and the manager ends under the cap by (1 - perf) of the
+    # refunds at the line
+    path = {"2015": 0.01, "2016": 0.03, "2017": 0.05, "2018": 0.02, "2019": 0.04, "2020": 0.03, "2021": 0.02}
+    col = _column([300e6, -50e6, -30e6, 200e6, -60e6, 100e6, 250e6])
+    bars = [b for _, _, b in col[0]["year_ends"]]
+    factors = [1.0 + path[f"{2015 + i}"] * b / 252 for i, b in enumerate(bars)]
+    w = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="interim",
+                  escrow="treasury", escrow_rate=path)
+    d = interim_refund_identity(w, 0.3, 1e9, factors)
+    assert d["decembers_after_the_first_charge"] == 7 and d["refund_identity_holds"] == 7
+    assert d["charged_decembers"] >= 2 and d["charged_decembers_returning_nothing"] == d["charged_decembers"]
+    assert d["uncharged_decembers"] >= 2 and d["uncharged_decembers_holding"] == d["uncharged_decembers"]
+    assert d["refunds"] > 0 and d["terminal_refund"] == 0.0
+    # the first refund is perf of that year's shortfall under the line
+    y = w["schedule"]
+    first = next(i for i, x in enumerate(y) if x["clawback"] > 0)
+    line = y[first - 1]["high_water_mark"] * (1.0 + y[first]["hurdle_rate_charged"])
+    assert y[first]["clawback"] == pytest.approx(0.3 * (line - (y[first]["nav"] - y[first]["clawback"])), rel=1e-9)
+    # and the manager ends under the cap by (1 - perf) of the refunds at the line
+    life = y[-1]["lifetime_line"] / 1e9
+    cap = 0.3 * (w["final_nav"] + w["incentive"] - 1e9 * life)
+    assert y[-1]["incentive"] > 0
+    assert cap - w["incentive"] == pytest.approx(0.7 * d["refunds_at_the_line"], rel=1e-9)
+    assert d["kept_under_the_cap_predicted"] == pytest.approx(cap - w["incentive"], rel=1e-9)
+    # a December that returns the whole escrow is in the formula too
+    col2 = _column([300e6, -50e6, -400e6, 200e6, 100e6, 100e6, 250e6])
+    w2 = fund_walk(col2, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="interim",
+                   escrow="treasury", escrow_rate=path)
+    d2 = interim_refund_identity(w2, 0.3, 1e9, factors)
+    assert d2["decembers_returning_everything"] >= 1 and d2["refund_identity_holds"] == d2["decembers_after_the_first_charge"]
+    # with the escrow at a flat rate the identity is gone
+    w3 = fund_walk(col, 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="interim",
+                   escrow="treasury", escrow_rate=0.02)
+    d3 = interim_refund_identity(w3, 0.3, 1e9, [1.0 + 0.02 * b / 252 for b in bars])
+    assert d3["refund_identity_holds"] < d3["decembers_after_the_first_charge"]
+    assert d3["kept_under_the_cap_predicted"] != pytest.approx(cap - w3["incentive"], rel=1e-6)
+    # a walk that never charged has nothing to say
+    w4 = fund_walk(_column([-100e6] * 7), 1e9, None, mgmt=0.0, perf=0.3, hurdle=path, cumulative=True, clawback="interim",
+                   escrow="treasury", escrow_rate=path)
+    assert interim_refund_identity(w4, 0.3, 1e9, factors)["decembers_after_the_first_charge"] == 0
+
+
+def test_the_window_can_be_read_off_the_terminal_arms_too():
+    cells = [
+        {"clause": "cumulative catch_up 50%", "arm": "0-and-30, terminal", "hurdle": 0.05, "aum": 1e9, "participation": 0.1,
+         "over_the_line": 500e6, "lifetime_catch_up_finish": 800e6, "investor_net": 1000e6, "clawback": 10e6, "incentive_paid": 100e6},
+        {"clause": "cumulative catch_up 50%", "arm": "2-and-20, terminal", "hurdle": 0.05, "aum": 1e9, "participation": 0.1,
+         "over_the_line": 300e6, "lifetime_catch_up_finish": 800e6, "investor_net": 850e6, "clawback": 5e6, "incentive_paid": 80e6},
+        {"clause": "cumulative catch_up 50%", "arm": "0-and-30, interim", "hurdle": 0.05, "aum": 1e9, "participation": 0.1,
+         "over_the_line": 900e6, "lifetime_catch_up_finish": 800e6, "investor_net": 1000e6, "clawback": 0.0, "incentive_paid": 100e6},
+        {"clause": "cumulative catch_up 50%", "arm": "2-and-20, interim", "hurdle": 0.05, "aum": 1e9, "participation": 0.1,
+         "over_the_line": 300e6, "lifetime_catch_up_finish": 800e6, "investor_net": 900e6, "clawback": 5e6, "incentive_paid": 80e6},
+    ]
+    w = interim_window(cells, "cumulative catch_up 50%", "terminal")
+    assert w["count"] == 1 and w["both_bite"] == 1 and w["cells"][0]["investor_net_over_base"] == -150e6
+    assert interim_window(cells, "cumulative catch_up 50%")["count"] == 0
+    assert interim_window(cells, "cumulative catch_up 50%", "interim") == interim_window(cells, "cumulative catch_up 50%")
+
+
+def test_the_verdicts_score_nine_predictions_and_run_the_four_reproductions_when_handed_the_rows():
+    col = _column([-100e6, 150e6, 150e6, -200e6, 150e6, 150e6, 150e6, 150e6, 150e6, 300e6])
+    docs = {k: v for k, v in STACKED_DOCUMENTS.items() if k in ("flat 2%, cash", "flat 2%, escrow path", "flat 5%, cash",
+                                                                 "flat 5%, escrow path", "path, cash", "path, escrow path")}
+    cells = stacked_escrow_sweep(col, [], documents=docs)
+    v = stacked_escrow_verdicts(cells)
+    assert len(v["predictions"]) == 9 and all(set(p) == {"prediction", "held", "measured"} for p in v["predictions"])
+    assert v["reproduced"] == {k: {"checked": 0, "same_to_the_dollar": 0} for k in
+                               ("section_23_stacked_flat", "section_24_compounding_escrow_path", "section_23_compounding_path",
+                                "sections_20_21_compounding_flat")}
+    assert v["documents"] == list(docs) and v["clauses"] == list(STACKED_DOCUMENT_CLAUSES)
+    # the gap identity holds in every cell with a cap, on the synthetic column too
+    for doc in ("flat 2%, escrow path", "flat 5%, escrow path", "path, escrow path"):
+        for clause, dd in v["escrow_against_the_cap"][doc].items():
+            for a, d in dd.items():
+                assert d["holds"] == d["charged"] - d["mixed"] - d["floored"], (doc, clause, a, d)
+                assert d["keeps_slope_of_growth_where_both_bite_and_keep"] == d["both_bite_and_keep"]
+    # and the interim identity on the compounding hurdle, December by December
+    for a, d in v["interim_identity"]["path, escrow path"]["cumulative"].items():
+        assert d["refund_identity_holds"] == d["decembers"] and d["kept_under_the_cap_holds"] == d["charged_cells"]
+        assert d["terminal_returns_nothing"] == d["charged_cells"]
+    assert set(v["windows"]["flat 5%, escrow path"]) == set(STACKED_RATE_CLAUSES)
+    assert "cash_count" in v["windows"]["flat 5%, escrow path"]["cumulative catch_up 50%"]["terminal"]
+    assert "cash_count" not in v["windows"]["flat 5%, cash"]["cumulative catch_up 50%"]["terminal"]
+    # handed the file's rows, the reproductions run and agree
+    s23 = stacked_rate_sweep(col, [], hurdles=(0.02, 0.05))
+    s23p = floating_hurdle_sweep(col, [], lines={"path": HURDLE_LINES["path"]})
+    s24 = floating_escrow_sweep(col, [], clauses=("cumulative",))
+    flat = clause_signing_sweep(col, [], hurdles=(0.02, 0.05), clauses=("cumulative",))
+    v2 = stacked_escrow_verdicts(cells, s23, s24, s23p, flat, {"cumulative catch_up 50%": 3}, {"cumulative catch_up 50%": 2})
+    n = len(col)
+    assert v2["reproduced"] == {
+        "section_23_stacked_flat": {"checked": 2 * len(STACKED_RATE_CLAUSES) * (len(SIGNING_ARMS) - 1) * n,
+                                    "same_to_the_dollar": 2 * len(STACKED_RATE_CLAUSES) * (len(SIGNING_ARMS) - 1) * n},
+        "section_24_compounding_escrow_path": {"checked": 2 * (len(SIGNING_ARMS) - 1) * n, "same_to_the_dollar": 2 * (len(SIGNING_ARMS) - 1) * n},
+        "section_23_compounding_path": {"checked": (len(SIGNING_ARMS) - 1) * n, "same_to_the_dollar": (len(SIGNING_ARMS) - 1) * n},
+        "sections_20_21_compounding_flat": {"checked": 2 * len(SIGNING_ARMS) * n, "same_to_the_dollar": 2 * len(SIGNING_ARMS) * n}}
+    assert v2["flat_cash_window_counts"] == {"terminal": {"cumulative catch_up 50%": 3}, "interim": {"cumulative catch_up 50%": 2}}
+
+
+def test_section_25_needs_sections_20_to_24_and_adds_keys_only(capsys):
+    prices, opens, volumes = _tape()
+    sections = _sections(prices, opens, volumes, quick=True)
+    assert list(sections) == list(range(1, 26))
+    col = _column([-100e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6, 150e6])
+    have = {"capacity_surface": col, "surface_knees": [], "bars": 2520}
+    with pytest.raises(SystemExit, match="section 20"):
+        sections[25](dict(have))
+    for n in (18, 20, 21, 22, 23, 24):
+        have.update(sections[n](have))
+    capsys.readouterr()
+    before = json.dumps(have, sort_keys=True, default=float)
+    added = sections[25](have)
+    out = capsys.readouterr().out
+    assert set(added) == {"stacked_document_clauses", "stacked_documents", "stacked_escrow_sweep", "stacked_escrow_verdicts"}
+    assert json.dumps(have, sort_keys=True, default=float) == before
+    # the file keeps the stacked clause on the path in cash on six arms, on
+    # the four escrow documents on the four clawed arms, and the compounding
+    # hurdle's interim arms on all eight documents with the December reading
+    rows = added["stacked_escrow_sweep"]
+    assert len(rows) == (6 + 4 * 4) * len(STACKED_RATE_CLAUSES) * len(col) + 8 * 2 * len(col)
+    assert {c["document"] for c in rows if c["clause"] != "cumulative"} == \
+        {"path, cash"} | {d for d in STACKED_DOCUMENTS if d.endswith("escrow path")}
+    assert {c["document"] for c in rows if c["clause"] == "cumulative"} == set(STACKED_DOCUMENTS)
+    assert all(c["arm"].endswith("interim") for c in rows if c["clause"] == "cumulative")
+    assert all("refunds" in c for c in rows if c["clause"] == "cumulative")
+    assert all("schedule" not in c and isinstance(c["charged_in"], str) for c in rows)
+    assert added["stacked_documents"]["path, escrow path"] == ["path", "treasury", "path"]
+    assert added["stacked_documents"]["flat 8%, cash"] == [0.08, "cash", 0.0]
+    assert "25. THE STACKED CLAUSE WITH THE ESCROW ON ITS OWN PATH" in out
+    assert "reproduced to the dollar" in out and "Predictions:" in out
+
+
+def test_the_results_file_still_has_section_24_to_the_digit_and_section_25_reproduces_from_it():
+    path = os.path.join(os.path.dirname(__file__), "..", "results", "fill_realism.json")
+    if not os.path.exists(path):
+        pytest.skip("results/fill_realism.json is not in the tree")
+    with open(path) as fh:
+        d = json.load(fh)
+    # section 24's numbers, as written in RESULTS.md
+    v24 = d["floating_escrow_verdicts"]
+    assert v24["reproduced"]["section_23_path_line"] == {"checked": 756, "same_to_the_dollar": 756}
+    s = v24["compounding_shortfall_identity"]["path, escrow path"]["0-and-30, terminal"]
+    assert s["ended_on_the_line"] == 24 and s["at_the_cap_to_the_dollar_there"] == 24
+    saved = next(c for c in d["floating_escrow_sweep"] if c["document"] == "path, escrow path" and c["clause"] == "cumulative"
+                 and c["arm"] == "0-and-30, terminal" and c["aum"] == 1e10 and c["participation"] == 0.2)
+    assert round(saved["escrow_value"]) == 2_141_707_653 and round(saved["lifetime_cap"]) == 2_141_707_653
+    assert round(saved["incentive_paid"]) == 1_897_822_324
+    # section 25's keys, the four reproductions it ran, and the two identities
+    v = d["stacked_escrow_verdicts"]
+    assert v["reproduced"] == {"section_23_stacked_flat": {"checked": 2268, "same_to_the_dollar": 2268},
+                               "section_24_compounding_escrow_path": {"checked": 336, "same_to_the_dollar": 336},
+                               "section_23_compounding_path": {"checked": 252, "same_to_the_dollar": 252},
+                               "sections_20_21_compounding_flat": {"checked": 882, "same_to_the_dollar": 882}}
+    assert len(d["stacked_escrow_sweep"]) == 3444 and len(v["predictions"]) == 9
+    g = v["escrow_against_the_cap"]["path, escrow path"]
+    assert g["cumulative"]["0-and-30, terminal"]["at_the_cap_to_the_dollar_there"] == 24
+    full = g["cumulative catch_up 100%"]["0-and-30, terminal"]
+    assert full["at_the_cap_to_the_dollar_there"] == 0 and full["ended_on_the_line"] == 24
+    assert full["holds"] == full["charged"] - full["mixed"] - full["floored"] == 34 and full["bites"] == 29
+    i = v["interim_identity"]["path, escrow path"]["cumulative"]
+    assert i["0-and-30, interim"]["refund_identity_holds"] == i["0-and-30, interim"]["decembers"] == 315
+    assert i["0-and-30, interim"]["kept_under_the_cap_holds"] == 40 and i["2-and-20, interim"]["kept_under_the_cap_holds"] == 34
+    # the $10bn fund at 20% on the stacked clause: under its cap with the
+    # escrow earning, where the compounding hurdle had it at the cap
+    ex = v["the_10bn_fund_at_20pct"]["cumulative catch_up 100%"]
+    assert round(ex["charged"]) == 2_123_650_585 and round(ex["cash_cap"]) == 2_632_622_954
+    assert round(ex["escrow"]) == 2_391_985_510 and round(ex["cap"]) == 2_713_123_432 and ex["returned"] == 0.0
+    # one cell rebuilt from the saved surface with the defaults
+    surface = [r for r in d["capacity_surface"] if r["participation"] == 0.2]
+    fresh = stacked_escrow_sweep(surface, d["surface_knees"], clauses=("cumulative catch_up 100%",),
+                                 arms={"0-and-30, terminal": SIGNING_ARMS["0-and-30, terminal"]},
+                                 documents={"path, escrow path": STACKED_DOCUMENTS["path, escrow path"]})
+    mine = next(c for c in fresh if c["aum"] == 1e10)
+    saved = next(c for c in d["stacked_escrow_sweep"] if c["document"] == "path, escrow path"
+                 and c["clause"] == "cumulative catch_up 100%" and c["arm"] == "0-and-30, terminal"
+                 and c["aum"] == 1e10 and c["participation"] == 0.2)
+    assert mine["incentive"] == saved["incentive"] and mine["escrow_value"] == saved["escrow_value"]
+    assert mine["escrow_over_the_cap"] == saved["escrow_over_the_cap"] == pytest.approx(ex["over_the_cap"])
+    # and the interim identity on one cell, December by December
+    fresh = stacked_escrow_sweep(surface, d["surface_knees"], clauses=("cumulative",),
+                                 arms={"0-and-30, interim": SIGNING_ARMS["0-and-30, interim"]},
+                                 documents={"path, escrow path": STACKED_DOCUMENTS["path, escrow path"]})
+    mine = next(c for c in fresh if c["aum"] == 1e10)
+    assert mine["refund_identity_holds"] == mine["decembers_after_the_first_charge"] == 8
+    assert mine["kept_under_the_cap"] == pytest.approx(0.7 * mine["refunds_at_the_line"], rel=1e-9)
+    assert round(mine["kept_under_the_cap"] / 1e6, 1) == 1229.0 and round(mine["refunds"] / 1e6, 1) == 1580.0
+
+
+def test_the_stacked_clause_leaves_the_room_under_its_cap_that_the_line_withheld():
+    # the stacked clause's lifetime cap past the finish is the plain fifth
+    # of the lifetime profit, and a year the compounding line withholds is
+    # charged c of the sliver over the line, so the cash charges sit under
+    # the cap by what the line exempted - room an escrow's growth has to
+    # fill before the test sees it. A year charged in full leaves none.
+    path = {"2015": 0.02, "2016": 0.02, "2017": 0.02, "2018": 0.08, "2019": 0.08}
+    col = _column([300e6, 100e6, 100e6, -50e6, 450e6])
+    kw = dict(mgmt=0.0, perf=0.3, hurdle=path, clawback="terminal", form="catch_up", catch=1.0, cumulative=True)
+    w = fund_walk(col, 1e9, None, **kw)
+    last = w["schedule"][-1]
+    assert last["incentive"] > 0 and not last["caught_up"]          # 2019 charged, catch-up unfinished
+    life = last["lifetime_line"] / 1e9
+    assert w["final_nav"] + w["incentive"] - 1e9 * life > 1e9 * (life - 1.0) * 0.3 / 0.7
+    cap = hurdle_incentive(w["final_nav"] + w["incentive"], 1e9, 0.3, life - 1.0, "catch_up", 1.0)
+    assert cap == pytest.approx(0.3 * (w["final_nav"] + w["incentive"] - 1e9))
+    room = cap - w["incentive_paid"]
+    exempt = sum(y["exempt"] for y in w["schedule"])
+    assert room > 0 and room == pytest.approx(exempt, rel=0.1)
+    # with the escrow on the path the escrow stands over the cap by
+    # (1 - perf) of the growth less the room, and nothing comes back while
+    # the room is bigger
+    w_esc = fund_walk(col, 1e9, None, escrow="treasury", escrow_rate=path, **kw)
+    growth = w_esc["escrow_value"] - w_esc["incentive_paid"]
+    over = w_esc["escrow_value"] - hurdle_incentive(w_esc["final_nav"] + w_esc["incentive"], 1e9, 0.3, life - 1.0, "catch_up", 1.0)
+    assert over == pytest.approx(0.7 * growth - room, rel=1e-9)
+    assert (w_esc["clawback"] > 0) == (over > 0)

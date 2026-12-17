@@ -3671,14 +3671,311 @@ compounding line's worst.
 What this does not do: the identity is for the compounding hurdle under
 the terminal test; the stacked clause — the catch-up on the compounding
 line — charges the catch-up's share over the line and not perf of it, so
-its deflated charges do not telescope, and whether an escrow on its own
-path stands over or under its cap has not been run. The permutations are
+its deflated charges do not telescope, and ~~whether an escrow on its own
+path stands over or under its cap has not been run~~ section 25 runs it:
+over the cap by 70% of the growth less what the line withheld, which is
+nothing where 2024 was charged and a quarter of the charges where it was
+not. The permutations are
 nine lines on one tape; the fund's charged years are the tape's, and
 earned-high is built from them, so it is the worst case for this fund
 and not for a fund. The escrow on the permuted paths is read on the
 terminal arms only, and the window under the interim test with an
-escrow that earns — where a refund in one December is 30% smaller for the
-growth since the last — is in no table.
+escrow that earns — ~~where a refund in one December is 30% smaller for the
+growth since the last~~ — is in no table; section 25 finds the window's
+December is the one the fund is under its lifetime line in, where the
+cap is nothing and the refund is the whole escrow, growth and all.
+
+### 25. Run the stacked clause on the floating documents with the escrow on its own path, and read the interim test December by December — and find that the stacked clause's escrow stands over its cap by 70% of the growth less what the line withheld along the way, which is nothing in a fund that charged 2024 in full and 24% of the charges in one that did not, so the $10bn fund that was at its cap to the dollar on the compounding hurdle is $321m under it on the stacked one; and that under the interim test the compounding hurdle's refund is 30% of the shortfall under the line less 70% of every earlier refund at the line's rates, to the dollar in 546 Decembers of 546
+
+Reproduce with: `python fill_realism.py --section 25` (arithmetic on section
+11; nothing is re-run)
+
+Section 24 closed on an identity for one clause. Under the compounding
+hurdle an escrow earning the line's own rates is the lifetime cap to the
+dollar wherever the fund ends on its line, because the charges deflated by
+the line telescope; the stacked clause — the catch-up on the compounding
+line — charges c of what stands over the line while catching up and perf of
+what stands over the mark once caught up, its deflated charges do not
+telescope, and whether its escrow stands over or under its cap had not been
+run. The window under the interim test with an escrow that earns had been
+in no table either. So `stacked_escrow_sweep()` runs section 21's seven
+arms under the stacked clause at the full rate, 80% and 50% on section 24's
+four documents — the flat 2% line in cash (section 23's rows), the flat
+line with the escrow on the path, the path on the line in cash, and the
+path on both — and, because the first run found every window cell at the
+2% line and on the path past the lifetime finish, on the flat 5% and 8%
+lines in cash (section 23's rows) and with the escrow on the path, which is
+where section 23's window is. The plain compounding hurdle runs beside the
+stacked clause on every document, and `interim_refund_identity()` reads
+every interim walk December by December against the identity the
+telescoping gives it. 9,408 walks, six seconds. Before anything new is
+read, section 23's stacked rows at the three flat lines are checked against
+its file, 2,268 cells of 2,268 to the dollar; section 24's compounding
+rows on the two escrow-path documents, 336 of 336, the $10bn fund at 20%
+among them at $2,141,707,653 of escrow against a cap of $2,141,707,653;
+section 23's compounding rows on the path, 252 of 252; and sections 20's
+and 21's compounding rows at the flat lines, 882 of 882. The file keeps the
+stacked clause on the five documents it did not have and the compounding
+hurdle's interim arms with the December reading.
+
+The predictions, written first; the last two after the first run of the
+four documents had found the window empty on them, and before the 5% and 8%
+documents ran. The stacked clause's room under its cap in cash is a fraction
+of a percent of the charges — section 23's $10bn fund at 20% sat $0.5m under
+a $2,632m cap at the 2% line — because a finished catch-up charges the
+plain fifth over the mark and the plain fifth's charges are the cap in a
+fund that ends on its mark, so with the escrow on the path the terminal
+test bites in at least 36 charged cells of 40 at zero-and-thirty and 24 of
+34 at two-and-twenty against the compounding hurdle's 16 and 11, and the
+escrow is the cap to the dollar in 0 cells that end on their line against
+24 of 24. The lifetime cap is linear in the escrow, with slope perf past
+the lifetime finish and slope c short of it, and the cash twin ends on the
+same NAV, so escrow − cap = (charges − cash cap) + (1 − perf) × growth past
+the finish and (1 − c) × growth short of it, to the dollar, in every cell
+where the twins are on the same side of the finish, on the compounding
+hurdle too, and the cells on different sides are under 6 of 42. At the full
+rate and zero-and-thirty the escrow stands over the stacked cap by a median
+6% to 9% of the charges and the $10bn fund at 20% has $150m to $250m
+returned where the compounding hurdle returned nothing. Where both tests
+bite the manager keeps c of the growth short of the finish and perf of it
+past it, to the dollar; the stacked clause with both floating keeps $43bn
+to $48bn at the full rate, $1.0bn to $1.8bn over cash, and 80% and 50%
+within 3 points of section 23's −0.6% and −7.8%. The terminal window on the
+path with the escrow on it is the cash path's within 3 cells and never
+bigger, the interim window is section 24's 2, 8 and 18 within 2, the
+(1 − c) identity holds in 0 cells, nothing ties, and the interim test bites
+on both sides in every window cell. Under the interim test on the
+compounding hurdle a charged December returns nothing, each refund is perf
+of the shortfall under the compounding line less (1 − perf) of the earlier
+refunds inflated at the line's rates, the terminal test returns nothing,
+and the manager ends under the cap by (1 − perf) of the refunds at the
+line less perf of a final shortfall — to the dollar in every charged cell
+on both schedules, and in 0 cells with the escrow on the path under the 2%
+line. On the stacked clause the December identity holds in under 20% of
+the Decembers and the under-the-cap identity in 0 cells. At 5% and 8% the
+terminal window at the full rate is section 23's within one cell with the
+same refunds to the dollar, at 80% and 50% the zero-and-thirty side bites
+in more window cells than in cash, and the (1 − c) identity holds in 0.
+And under the interim test at 5% and 8% the refunds at the full rate are
+cash's to the dollar, the investor's net is the cash net less the escrow's
+growth, and at 80% and 50% it is between that and the cash net.
+
+Nine predictions; nine failed. Two of them on the floor — a cell whose
+fund ends under its lifetime line with the escrow put back has a cap of
+nothing and no slope, and the predictions said "every cell" — and seven on
+the mechanism.
+
+**The stacked clause at the full rate on the four documents beside the
+compounding hurdle — carry charged, kept and returned across the surface,
+$bn, with the cells the test bites in; and the escrow against its cap on
+the escrow documents, as a share of the charges:**
+
+```
+                                   flat 2%, cash            flat 2%, escrow path       path, cash               path, escrow path
+                                   chg    kept   back        chg    kept   back          chg    kept   back        chg    kept   back
+   compounding
+     0-and-30 terminal           30.91  29.05   1.86  (5/35) 30.91  30.94   3.06 (35/35) 39.58  30.62   8.96 (14/40) 39.58  33.40  10.80 (16/40)
+     2-and-20 terminal           10.74  10.23   0.51  (7/33) 10.74  10.74   1.05 (33/33) 13.27  10.65   2.62 (11/34) 13.27  11.58   3.25 (11/34)
+   stacked, full rate
+     0-and-30 terminal           40.64  40.19   0.45  (1/35) 40.64  43.26   1.30 (23/35) 49.55  43.72   5.83  (6/40) 49.55  47.29   7.57 (29/40)
+     2-and-20 terminal           15.79  15.00   0.79  (3/33) 15.79  16.11   1.15 (21/33) 17.88  14.71   3.17  (4/34) 17.88  16.02   3.76 (24/34)
+     0-and-30 interim            49.65  24.76  24.89 (35/35) 49.76  25.83  25.24 (35/35) 56.96  24.63  32.33 (40/40) 57.10  26.27  32.80 (40/40)
+   stacked, 80%
+     0-and-30 terminal           40.33  39.95   0.38  (1/35) 40.33  43.04   1.19 (22/35) 48.87  42.66   6.22  (7/40) 48.87  46.41   7.75 (28/40)
+   stacked, 50%
+     0-and-30 terminal           38.65  37.04   1.61  (3/35) 38.65  40.34   2.03 (19/35) 46.04  37.77   8.27  (9/40) 46.04  41.69   9.54 (22/40)
+
+   escrow over the cap, 0-and-30 terminal, median of the charged cells:    flat 2%, escrow path          path, escrow path
+     compounding                                                            +2.8%  (room 3.5%, growth 9.2%)   0.0%  (room 6.5%, growth 11.1%)   at the cap where on the line 0 of 30  /  24 of 24
+     stacked, full rate                                                     +3.3%  (room 2.7%, growth 8.6%)  +4.7%  (room 1.2%, growth 9.2%)    at the cap where on the line 0 of 30  /   0 of 24
+     stacked, 80%                                                           +2.7%  (room 3.3%)               +4.3%  (room 1.7%)
+     stacked, 50%                                                           +0.8%  (room 4.6%)               +0.9%  (room 5.3%)
+   escrow - cap = cash gap + (1 - slope) x growth, cells with a cap:         34 of 34, 30 of 30 per clause   35 of 35 (compounding), 34 of 34, 35 of 35, 35 of 35
+   the manager's share of the growth across the surface, 0-and-30 terminal: compounding 61%, stacked 78% / 79% / 89%   compounding 60%, stacked 67% / 71% / 76%
+```
+
+**The gap is the cash gap plus 70% of the growth, in every cell with a
+cap, and the stacked clause's cash gap is what the line withheld.** The
+second prediction failed on the floor and nowhere else: escrow − cap =
+(charges − cash cap) + (1 − slope) × growth holds to the dollar in 34 of
+34 cells at zero-and-thirty and 31 of 31 at two-and-twenty on the path at
+the full rate, 35 of 35 and 30 of 30 on the compounding hurdle, and the
+same on the 2% line and at 80% and 50% — every charged cell but the five
+and three whose fund ends under its lifetime line with the escrow put back,
+where the cap is nothing and the escrow comes back whole, and one cell at
+the full rate on different sides of the finish. The slope is perf past the
+lifetime finish, which is every path cell but one, and c short of it. So
+the question section 24 left is answered by a subtraction: on the
+compounding hurdle the cash gap is perf of the end-of-life shortfall less
+70% of the growth, which is why the escrow lands on the cap, and on the
+stacked clause it is what the clause exempted along the way. Past the
+lifetime finish the stacked cap is the plain fifth of the lifetime profit
+with the escrow in — the catch-up at the lifetime level has caught up on
+the whole decade's hurdle dollars — and the charges along the way are the
+plain fifth of each caught-up year and c of the sliver over the line in a
+year that did not. The $10bn fund at 20% on the path caught up in 2017,
+2020 and 2021 and in 2024 stood $1,862m over its mark and $50m over a
+compounding line 12.2% above it: the clause took the $50m, section 23's
+"withholds 2024", and the plain fifth would have taken $559m. Its charges
+are $2,123.7m, its cash cap $2,632.6m, the room $509m, 24% of the charges;
+its escrow grows 12.6% to $2,392.0m against a cap of $2,713.1m and nothing
+comes back. On the compounding hurdle the same fund charged 2024 at $4.7m
+on a line it then ended on, and the escrow was the cap. Across the path
+surface at zero-and-thirty the room splits in two. 23 cells that charged
+2024 have rooms of 0% to 6.5% of the charges and escrows 0.7% to 6.5% over
+their caps, 70% of an 8% to 10% growth less the room; six — the $100bn
+row, the $10bn and $20bn funds at 2% and the $20bn fund at 5% — have a cap
+of nothing or next to it and return all or most of the escrow; and 11
+cells, the $1bn to $5bn funds at 2%, the $5bn fund at 5% and 10%, the $10bn
+and $20bn funds at 5% to 20% and the $100bn fund at 50%, that did not
+charge 2024 or charged the sliver have rooms of 16% to 25% and escrows 8%
+to 15% under their caps on growths of 12% to 13%. The first and
+third predictions failed on that second population: the test bites in 29
+cells of 40, not 36, the median gap is 4.7% and not 6% to 9%, and the $10bn
+fund at 20% is $321m under its cap and not $150m to $250m over it. The
+escrow is the cap to the dollar in 0 of the 24 cells that end on their
+line, against 24 of 24.
+
+**Where the compounding escrow stood over its cap the stacked one stands
+under it, and the other way about.** The $20bn fund at 20% ended $1,193m
+under its compounding line on the compounding hurdle, and section 24's
+identity returned 30% of that, $358.0m, from an escrow of $2,881m; on the
+stacked clause it ends $1,147m under the line and the escrow of $3,306m
+sits $374m under a cap of $3,680m and returns nothing. The $5bn fund
+at 20% charged 2024 in full on both clauses: the compounding escrow is the
+cap, $1,072.6m, and the stacked escrow of $1,434.7m stands $84.1m over a
+cap of $1,350.6m, which is 70% of its $120.1m growth to the dollar, because
+the room was nothing. The manager's share of the growth across the surface
+is 60% on the compounding hurdle — all of it in the 24 cells on the line,
+30% in the 9 that keep anything under it — and 67% on the stacked clause at
+the full rate, 71% at 80% and 76% at 50%, because a lower rate finishes
+fewer years and leaves more room: the 50% clause's median room is 5.3%
+against 1.2%, its escrow stands a median 0.9% over the cap against 4.7%,
+and it keeps all the growth in 18 cells of 40 against 12. The kept carry
+with both floating is $47.29bn at the full rate, inside the fourth
+prediction's $43bn to $48bn, and $3.57bn over cash, twice the $1.8bn the
+prediction allowed, because the prediction had the manager keeping 30% of
+the growth and he keeps the room plus 30% of it wherever only his test
+bites, all of it in 11 cells, and perf or c of it only where both tests
+bite and both keep — 1 of 1, 2 of 2 and 4 of 4 cells at the three rates at
+zero-and-thirty, 9 of 9 and 7 of 7 on the compounding hurdle at the two
+schedules. The rate
+costs more on the path than at the 2% line: 80% and 50% keep 1.9% and 11.8%
+under the full rate with both floating against 0.6% and 7.8% at the flat
+line in cash, outside the 3 points, because the path withholds 2024 and a
+rate on an unfinished year is a rate on the whole charge.
+
+**The window is not on these documents, and with the escrow earning it is
+the same cells at 5% and 8%, with different refunds in every one.** The
+fifth prediction failed on an empty table: at the 2% line and on the path
+every cell is past the lifetime finish under either test, and section 23's
+7, 7 and 19 and section 24's 2, 8 and 18 are the 5% and 8% lines' cells —
+2, 2, 14 and 5, 5, 5 under the terminal test, 1, 2, 13 and 1, 6, 5 under
+the interim one. So the 5% and 8% lines were added with the escrow on the
+path, and the eighth and ninth predictions written for them before they
+ran. Under the terminal test at the full rate the escrow document's window
+is section 23's within one cell — 1 against 2 at 5%, the $10bn fund at 20%
+pushed past the finish by its growth, and 5 of 5 at 8% — with the same
+refunds to the dollar in the 6 cells in both, because short of the finish
+the cap's slope in the escrow is c, which is 1, and the growth is the
+manager's whole; the escrow is the cap to the dollar in 2 cells at 8%, the
+$1bn fund at 10% and 20%, charged in 2021 and 2024 with neither catch-up
+finished, so that each charge left the fund on a compounding line that was
+still the lifetime line. At 80% and 50% the prediction failed: the
+zero-and-thirty side bites in 0 window cells of 2 and 1 of 14 at 5%,
+exactly as in cash, because the room under a cap of c × over is 58% to 67%
+of the charges in the two cells at 80% and up to 53% at 50%, and (1 − c)
+of a 6% to 13% growth is 1% to 7%. Under the interim test the window
+is the cash window cell for cell — 1, 2, 13 and 1, 6, 5 — the test bites on
+both sides in every one and nothing holds or ties; and the refunds are the
+cash refunds in 0 cells of 28, at the full rate too, which the ninth
+prediction had at every one. The $20bn fund at 30% at 5% charged $2,001.6m
+in 2021 and in December 2022 stood $3,287m under its lifetime line, $1,285m
+with the escrow put back: the cap was nothing, and the test returned the
+whole escrow — $2,001.6m in cash and $2,035.2m with the 2022 rate on it —
+so the investor had the growth in the fund for 2023 and 2024 and the
+manager's 2024 charge was read on a bigger book. The investor's net with
+the escrow earning is under the cash net on both schedules in 1, 1 and 3
+window cells at 5%, between the cash net less the growth and the cash net
+there, and over it on at least one schedule in the other 11, by up to
+$1.4m, because the refund went into the fund in 2022 and earned 2023 and
+2024 before the next test; at 8% the test empties the escrow nearly every
+December and the two nets are within $0.2m of each other in all 12. An
+escrow that earns under a yearly test is the investor's money with a
+year's delay.
+
+**Under the interim test the compounding hurdle's refund is 30% of the
+shortfall less 70% of every earlier refund, to the dollar, in 546
+Decembers of 546.** Deflate by the line as section 24 did. After the first
+charge the escrow stands over the cap by nothing; in a year the fund is not
+charged the gap rises by perf of the deflated NAV's fall, in a year it is
+charged the gap falls by perf of last year's shortfall under the
+compounding line, and a December that bites refunds the gap. The increments
+telescope, so a December's refund is perf of that year's shortfall under
+the compounding line less (1 − perf) of every earlier refund inflated at
+the line's rates, floored at zero and capped at the escrow; a charged
+December returns nothing; the terminal test returns nothing; and the
+manager ends under the cap by (1 − perf) of the refunds at the line, less
+perf of a final-year shortfall, floored at zero. A December that returns
+the whole escrow does not break it, because the next charge starts under
+the cap by (1 − perf) of everything refunded so far, which is what the
+formula says. Measured on the path with the escrow on it: 315 Decembers of
+315 at zero-and-thirty and 231 of 231 at two-and-twenty, 144 and 122 of
+them uncharged and 31 and 44 of them returning everything; 171 of 171 and
+109 of 109 charged Decembers returning nothing; the terminal test returning
+nothing in 40 of 40 and 34 of 34; and the manager under the cap by the
+formula in 40 of 40 and 34 of 34. The $10bn fund at 20% is charged $245.5m
+in 2017 and in December 2018 stands $1,208.8m under its line: 30% of that is
+$362.6m, the escrow is $249.9m, and $249.9m comes back. 2020 and 2021 are
+charged, $435.1m and $1,316.3m, and return nothing. December 2022 stands
+$5,042.2m under the line: 30% is $1,512.7m, less 70% of the 2018 refund at
+the line's rates, $182.6m, is $1,330.1m, and $1,330.1m comes back. December
+2023 stands $2,490.8m under the line and returns nothing, because 70% of
+the refunds so far at the line's rates, $1,169m, is more than 30% of it. 2024 is charged
+$442.8m and the fund ends on its line; the cap is $2,169.5m, the manager
+keeps $940.5m, and the $1,229.0m between them is 70% of the $1,755.8m the
+refunds come to at the line's rates. The sixth prediction failed on its
+control: with the escrow on the path under the 2% line the under-the-cap
+identity holds in 1 cell of 35 and 3 of 33, cells whose fund ends under its
+lifetime line with nothing kept and nothing predicted, 0 = 0, where the
+prediction said 0; the December identity holds there in 235 of 256, most of
+them charged Decembers returning nothing. On the stacked clause the
+seventh prediction failed the other way: the December identity holds in
+246 of 315 and 211 of 231, 83 of 143 and 102 of 121 uncharged, and 163 of
+172 charged Decembers return nothing against the compounding hurdle's 171
+of 171, and the under-the-cap identity holds in 3 cells of 40.
+
+So: the stacked clause has section 24's identity in it and a subtraction
+on top. With the escrow on the line's own path it stands over its cap by
+70% of the growth less what the clause withheld along the way, and this
+decade's path withholds 2024 behind a line 12.2% over the 2021 mark — in a
+fund that caught up in 2024 the room is nothing and the test returns 70%
+of the growth, in one that did not it is a quarter of the charges and the
+test returns nothing, and the $10bn fund that the compounding hurdle had
+at its cap to the dollar is $321m under it. The window under the interim
+test with an escrow that earns is the same cells with different refunds in
+every one, because the December that bites is the one the fund is under
+its lifetime line in, when the cap is nothing and the escrow comes back
+whole. And under the interim test the compounding hurdle's refund each
+December is 30% of the shortfall under the line less 70% of every earlier
+refund inflated at the line's rates, so that the manager ends under the
+cap by 70% of what he gave back: a yearly test on this clause is not the
+terminal test paid early, it is a hurdle on the refunds.
+
+What this does not do: the room on the stacked clause is read as a number
+per cell and reconciled to the exempted dollars in one fund, not written as
+an identity, and whether it is the exempted dollars at the final NAV in
+every cell — a $10bn fund charged $50m in 2024 is a bigger book in the test
+than one charged $559m — is a check, not a result. The December identity
+is for the compounding hurdle with the escrow on its own path; the stacked
+clause's charged Decembers that return something are counted and not
+explained. The investor's net with an earning escrow under the interim
+test is within $0.2m of the cash net at 8% and on either side of it at 5%,
+and nothing here says what puts a cell on one side or the other. And every
+sentence about 2024 is about a line that compounded 2022's 1.7%, 2023's
+5.0% and 2024's 5.1% over a 2021 mark; a path that put those rates earlier
+would have charged 2024 and left no room, and section 24's permutations
+were not run on the stacked clause.
 
 ### What this still does not model
 
